@@ -8,6 +8,7 @@ from django.views import View
 from django.urls import reverse_lazy, reverse
 from django.http import HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404
+from django.contrib import messages
 
 from django.db.models import Count, Q
 
@@ -45,6 +46,11 @@ class GarmentTypeListView(RequiredPermissionMixin, ListView):
             )
         )
 
+    def get(self, request, *args, **kwargs):
+        if not self.get_queryset().exists():
+            messages.info(request, "No garment types found yet. Create one to get started.")
+        return super().get(request, *args, **kwargs)
+
 
 class GarmentTypeCreateView(RequiredPermissionMixin, CreateView):
     """Create a new garment type."""
@@ -60,6 +66,15 @@ class GarmentTypeCreateView(RequiredPermissionMixin, CreateView):
         context["page_title"] = "Add Garment Type"
         context["submit_label"] = "Create Garment Type"
         return context
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        messages.success(self.request, f"Garment type '{self.object.name}' created successfully.")
+        return response
+
+    def form_invalid(self, form):
+        messages.error(self.request, "Unable to create garment type. Please fix the form errors.")
+        return super().form_invalid(form)
 
 
 class GarmentTypeUpdateView(RequiredPermissionMixin, UpdateView):
@@ -80,6 +95,15 @@ class GarmentTypeUpdateView(RequiredPermissionMixin, UpdateView):
         context["submit_label"] = "Save Changes"
         return context
 
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        messages.success(self.request, f"Garment type '{self.object.name}' updated successfully.")
+        return response
+
+    def form_invalid(self, form):
+        messages.error(self.request, "Unable to update garment type. Please fix the form errors.")
+        return super().form_invalid(form)
+
 
 class GarmentTypeDeleteView(RequiredPermissionMixin, DeleteView):
     """Soft-delete a garment type (never hard delete)."""
@@ -94,7 +118,9 @@ class GarmentTypeDeleteView(RequiredPermissionMixin, DeleteView):
 
     def form_valid(self, form):
         self.object = self.get_object()
+        garment_name = self.object.name
         self.object.soft_delete()
+        messages.success(self.request, f"Garment type '{garment_name}' deleted successfully.")
         return HttpResponseRedirect(self.success_url)
 
 
@@ -190,11 +216,19 @@ class GarmentTypeBulkLinkView(RequiredPermissionMixin, View):
                     "display_order": link.display_order,
                 })
 
+            if not is_ajax:
+                messages.success(
+                    request,
+                    f"{len(created_links)} field(s) linked to '{garment.name}' successfully.",
+                )
+
             if is_ajax:
                 return JsonResponse({"ok": True, "linked": created_links})
 
         elif is_ajax:
             return JsonResponse({"ok": False, "errors": form.errors}, status=400)
+        else:
+            messages.error(request, "Unable to link fields. Please check your selection and try again.")
 
         return HttpResponseRedirect(reverse("garment:detail", args=[pk]))
 
@@ -229,6 +263,12 @@ class GarmentTypeQuickCreateFieldView(RequiredPermissionMixin, View):
                 display_order=max_order + 1,
             )
 
+            if not is_ajax:
+                messages.success(
+                    request,
+                    f"Field '{new_field.display_label}' created and linked to '{garment.name}'.",
+                )
+
             if is_ajax:
                 return JsonResponse({
                     "ok": True,
@@ -245,6 +285,8 @@ class GarmentTypeQuickCreateFieldView(RequiredPermissionMixin, View):
 
         elif is_ajax:
             return JsonResponse({"ok": False, "errors": form.errors}, status=400)
+        else:
+            messages.error(request, "Unable to create and link field. Please fix the form errors.")
 
         return HttpResponseRedirect(reverse("garment:detail", args=[pk]))
 
@@ -277,6 +319,7 @@ class GarmentTypeUnlinkFieldView(RequiredPermissionMixin, View):
                 "field_label": field_label,
             })
 
+        messages.success(request, f"Field '{field_label}' unlinked successfully.")
         return HttpResponseRedirect(reverse("garment:detail", args=[pk]))
 
 
@@ -295,6 +338,11 @@ class MeasurementFieldListView(RequiredPermissionMixin, ListView):
     def get_queryset(self):
         return MeasurementField.objects.filter(is_deleted=False).order_by("display_label")
 
+    def get(self, request, *args, **kwargs):
+        if not self.get_queryset().exists():
+            messages.info(request, "No measurement fields found yet. Add one to continue.")
+        return super().get(request, *args, **kwargs)
+
 
 class MeasurementFieldCreateView(RequiredPermissionMixin, CreateView):
     """Create a new measurement field."""
@@ -310,6 +358,15 @@ class MeasurementFieldCreateView(RequiredPermissionMixin, CreateView):
         context["page_title"] = "Add Measurement Field"
         context["submit_label"] = "Create Field"
         return context
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        messages.success(self.request, f"Measurement field '{self.object.display_label}' created successfully.")
+        return response
+
+    def form_invalid(self, form):
+        messages.error(self.request, "Unable to create measurement field. Please fix the form errors.")
+        return super().form_invalid(form)
 
 
 class MeasurementFieldUpdateView(RequiredPermissionMixin, UpdateView):
@@ -330,6 +387,15 @@ class MeasurementFieldUpdateView(RequiredPermissionMixin, UpdateView):
         context["submit_label"] = "Save Changes"
         return context
 
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        messages.success(self.request, f"Measurement field '{self.object.display_label}' updated successfully.")
+        return response
+
+    def form_invalid(self, form):
+        messages.error(self.request, "Unable to update measurement field. Please fix the form errors.")
+        return super().form_invalid(form)
+
 
 class MeasurementFieldDeleteView(RequiredPermissionMixin, DeleteView):
     """Soft-delete a measurement field (never hard delete)."""
@@ -344,7 +410,9 @@ class MeasurementFieldDeleteView(RequiredPermissionMixin, DeleteView):
 
     def form_valid(self, form):
         self.object = self.get_object()
+        field_label = self.object.display_label
         self.object.soft_delete()
+        messages.success(self.request, f"Measurement field '{field_label}' deleted successfully.")
         return HttpResponseRedirect(self.success_url)
 
 
@@ -367,6 +435,11 @@ class GarmentMeasurementFieldListView(RequiredPermissionMixin, ListView):
             .order_by("garment_type__name", "display_order")
         )
 
+    def get(self, request, *args, **kwargs):
+        if not self.get_queryset().exists():
+            messages.info(request, "No measurement links found yet. Create a link to map fields to garments.")
+        return super().get(request, *args, **kwargs)
+
 
 class GarmentMeasurementFieldCreateView(RequiredPermissionMixin, CreateView):
     """Link a measurement field to a garment type."""
@@ -382,6 +455,18 @@ class GarmentMeasurementFieldCreateView(RequiredPermissionMixin, CreateView):
         context["page_title"] = "Link Measurement Field"
         context["submit_label"] = "Create Link"
         return context
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        messages.success(
+            self.request,
+            f"Field '{self.object.field.display_label}' linked to '{self.object.garment_type.name}' successfully.",
+        )
+        return response
+
+    def form_invalid(self, form):
+        messages.error(self.request, "Unable to create measurement link. Please fix the form errors.")
+        return super().form_invalid(form)
 
 
 class GarmentMeasurementFieldUpdateView(RequiredPermissionMixin, UpdateView):
@@ -402,6 +487,18 @@ class GarmentMeasurementFieldUpdateView(RequiredPermissionMixin, UpdateView):
         context["submit_label"] = "Save Changes"
         return context
 
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        messages.success(
+            self.request,
+            f"Link updated: '{self.object.field.display_label}' in '{self.object.garment_type.name}'.",
+        )
+        return response
+
+    def form_invalid(self, form):
+        messages.error(self.request, "Unable to update measurement link. Please fix the form errors.")
+        return super().form_invalid(form)
+
 
 class GarmentMeasurementFieldDeleteView(RequiredPermissionMixin, DeleteView):
     """Soft-delete a garment-to-measurement-field link."""
@@ -416,5 +513,8 @@ class GarmentMeasurementFieldDeleteView(RequiredPermissionMixin, DeleteView):
 
     def form_valid(self, form):
         self.object = self.get_object()
+        field_label = self.object.field.display_label
+        garment_name = self.object.garment_type.name
         self.object.soft_delete()
+        messages.success(self.request, f"Link removed: '{field_label}' from '{garment_name}'.")
         return HttpResponseRedirect(self.success_url)

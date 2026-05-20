@@ -9,6 +9,7 @@ from django.http import JsonResponse
 from django.views import View
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from django.contrib import messages
 
 from base.decorators import RequiredPermissionMixin
 
@@ -45,6 +46,13 @@ class MeasurementFieldsForGarmentView(RequiredPermissionMixin, View):
                 "image_url": f.image.url if f.image else "",
                 "display_order": link.display_order,
             })
+
+        if not fields:
+            info_message = f"No measurement fields linked to '{garment.name}' yet."
+            messages.info(request, info_message)
+            return JsonResponse(
+                {"ok": True, "garment_name": garment.name, "fields": fields, "message": info_message}
+            )
 
         return JsonResponse({"ok": True, "garment_name": garment.name, "fields": fields})
 
@@ -93,8 +101,10 @@ class SaveMeasurementsView(RequiredPermissionMixin, View):
 
         # ── Reject if nothing valid ──
         if not valid_values:
+            error_message = "Please enter at least one measurement value (must be a positive number)."
+            messages.error(request, error_message)
             return JsonResponse(
-                {"ok": False, "error": "Please enter at least one measurement value (must be a positive number)."},
+                {"ok": False, "error": error_message, "message": error_message},
                 status=400,
             )
 
@@ -121,12 +131,17 @@ class SaveMeasurementsView(RequiredPermissionMixin, View):
                 "value": str(mv.value),
             })
 
+        success_message = (
+            f"Measurements saved for {customer.name} ({garment.name}) successfully."
+        )
+        messages.success(request, success_message)
         return JsonResponse({
             "ok": True,
             "profile_pk": profile.pk,
             "profile_label": profile.label,
             "values_saved": len(saved),
             "values": saved,
+            "message": success_message,
         })
 
 
@@ -156,6 +171,20 @@ class ViewMeasurementProfileView(RequiredPermissionMixin, View):
                 "display_label": mv.field.display_label,
                 "value": str(mv.value),
                 "description": mv.field.description or "",
+            })
+
+        if not fields:
+            info_message = f"No measurement values found in profile '{profile.label}'."
+            messages.info(request, info_message)
+            return JsonResponse({
+                "ok": True,
+                "profile_pk": profile.pk,
+                "profile_label": profile.label,
+                "customer_name": profile.customer.name,
+                "garment_type": profile.garment_type.name if profile.garment_type else "—",
+                "created_at": profile.created_at.strftime("%d %b %Y, %I:%M %p"),
+                "fields": fields,
+                "message": info_message,
             })
 
         return JsonResponse({

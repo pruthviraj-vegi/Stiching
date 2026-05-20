@@ -14,6 +14,7 @@ from django.contrib.auth import get_user_model
 
 from django.db import models
 from django.db.models import Count, Q
+from django.db import transaction
 
 from base.decorators import RequiredPermissionMixin
 
@@ -63,6 +64,11 @@ class OrderListView(RequiredPermissionMixin, ListView):
         context["current_status"] = self.request.GET.get('status', 'all')
         return context
 
+    def get(self, request, *args, **kwargs):
+        if not self.get_queryset().exists():
+            messages.info(request, "No orders found yet. Create a new order to get started.")
+        return super().get(request, *args, **kwargs)
+
 
 class OrderCreateView(RequiredPermissionMixin, CreateView):
     """Create a new order — only customer + notes. Invoice auto-generated, status=Draft."""
@@ -75,7 +81,12 @@ class OrderCreateView(RequiredPermissionMixin, CreateView):
     def form_valid(self, form):
         form.instance.created_by = self.request.user
         response = super().form_valid(form)
+        messages.success(self.request, f"Order '{self.object.invoice_number}' created successfully.")
         return response
+
+    def form_invalid(self, form):
+        messages.error(self.request, "Unable to create order. Please fix the form errors.")
+        return super().form_invalid(form)
 
     def get_success_url(self):
         return reverse("order:detail", args=[self.object.pk])
@@ -133,6 +144,15 @@ class OrderUpdateView(RequiredPermissionMixin, UpdateView):
         context["is_edit"] = True
         return context
 
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        messages.success(self.request, f"Order '{self.object.invoice_number}' updated successfully.")
+        return response
+
+    def form_invalid(self, form):
+        messages.error(self.request, "Unable to update order. Please fix the form errors.")
+        return super().form_invalid(form)
+
 
 class OrderDeleteView(RequiredPermissionMixin, DeleteView):
     """Soft-delete an order."""
@@ -147,7 +167,9 @@ class OrderDeleteView(RequiredPermissionMixin, DeleteView):
 
     def form_valid(self, form):
         self.object = self.get_object()
+        invoice = self.object.invoice_number
         self.object.soft_delete()
+        messages.success(self.request, f"Order '{invoice}' deleted successfully.")
         return HttpResponseRedirect(self.success_url)
 
 
@@ -162,10 +184,14 @@ class OrderConfirmView(RequiredPermissionMixin, View):
     def post(self, request, pk):
         order = get_object_or_404(Order, pk=pk, is_deleted=False)
         try:
-            if order_svc.confirm(order):
+            confirmed = order_svc.confirm(order)
+            if confirmed:
                 messages.success(request, "Order confirmed successfully.")
         except ValidationError as e:
             messages.error(request, str(e.message) if hasattr(e, 'message') else str(e))
+            return redirect("order:detail", pk=pk)
+        except Exception:
+            messages.error(request, "Unable to confirm order due to an unexpected error.")
             return redirect("order:detail", pk=pk)
         return redirect("report:order_report", pk=pk)
 
@@ -335,15 +361,23 @@ class OrderItemCreateView(RequiredPermissionMixin, CreateView):
 
     def form_valid(self, form):
         form.instance.order_id = self.kwargs["order_pk"]
-        response = super().form_valid(form)
-        
-        order_item_svc.save_design_work(self.object, form.cleaned_data)
-        order_item_svc.save_addons_from_post(self.object, self.request.POST)
-        order_item_svc.save_design_images(self.object, self.request.FILES.getlist("design_images"))
-        
-        # Recalculate order total after adding item
-        self.object.order.recalculate_total()
+        try:
+            with transaction.atomic():
+                response = super().form_valid(form)
+                order_item_svc.save_design_work(self.object, form.cleaned_data)
+                order_item_svc.save_addons_from_post(self.object, self.request.POST)
+                order_item_svc.save_design_images(self.object, self.request.FILES.getlist("design_images"))
+                # Recalculate order total after adding item
+                self.object.order.recalculate_total()
+            messages.success(self.request, "Order item added successfully.")
+        except Exception:
+            messages.error(self.request, "Unable to add order item. Please try again.")
+            raise
         return response
+
+    def form_invalid(self, form):
+        messages.error(self.request, "Unable to add order item. Please fix the form errors.")
+        return super().form_invalid(form)
 
     def get_success_url(self):
         return reverse("order:detail", args=[self.kwargs["order_pk"]])
@@ -381,24 +415,25 @@ class OrderItemUpdateView(RequiredPermissionMixin, UpdateView):
         return obj
 
     def form_valid(self, form):
-        response = super().form_valid(form)
-        
-        # Handle design work
-        order_item_svc.save_design_work(self.object, form.cleaned_data, is_update=True)
-        
-        # Recreate addons
-        self.object.add_ons.all().delete()
-        order_item_svc.save_addons_from_post(self.object, self.request.POST)
-        
-        # Save new design images
-        order_item_svc.save_design_images(self.object, self.request.FILES.getlist("design_images"))
-        
-        # Handle deleted design images
-        order_item_svc.delete_design_images(self.object, self.request.POST)
-            
-        # Recalculate order total after updating item
-        self.object.order.recalculate_total()
+        with transaction.atomic():
+            response = super().form_valid(form)
+            # Handle design work
+            order_item_svc.save_design_work(self.object, form.cleaned_data, is_update=True)
+            # Recreate addons
+            self.object.add_ons.all().delete()
+            order_item_svc.save_addons_from_post(self.object, self.request.POST)
+            # Save new design images
+            order_item_svc.save_design_images(self.object, self.request.FILES.getlist("design_images"))
+            # Handle deleted design images
+            order_item_svc.delete_design_images(self.object, self.request.POST)
+            # Recalculate order total after updating item
+            self.object.order.recalculate_total()
+        messages.success(self.request, "Order item updated successfully.")
         return response
+
+    def form_invalid(self, form):
+        messages.error(self.request, "Unable to update order item. Please fix the form errors.")
+        return super().form_invalid(form)
 
     def get_success_url(self):
         return reverse("order:detail", args=[self.kwargs["order_pk"]])
@@ -438,6 +473,7 @@ class OrderItemDeleteView(RequiredPermissionMixin, DeleteView):
         self.object.soft_delete()
         # Recalculate order total after removing item
         order.recalculate_total()
+        messages.success(self.request, "Order item deleted successfully.")
         return HttpResponseRedirect(self.get_success_url())
 
 
@@ -448,6 +484,7 @@ class OrderItemMarkDeliveredView(RequiredPermissionMixin, View):
     def post(self, request, order_pk, pk):
         item = get_object_or_404(OrderItem, pk=pk, order_id=order_pk, is_deleted=False)
         workflow_svc.mark_delivered(item)
+        messages.success(request, "Order item marked as delivered.")
         return redirect("order:item_detail", order_pk=order_pk, pk=pk)
 
 
@@ -476,10 +513,16 @@ class OrderServiceCreateView(RequiredPermissionMixin, CreateView):
 
     def form_valid(self, form):
         form.instance.order_id = self.kwargs["order_pk"]
-        response = super().form_valid(form)
-        service_image_ops.save_images(self.object, self.request.FILES.getlist("service_images"))
-        self.object.order.recalculate_total()
+        with transaction.atomic():
+            response = super().form_valid(form)
+            service_image_ops.save_images(self.object, self.request.FILES.getlist("service_images"))
+            self.object.order.recalculate_total()
+        messages.success(self.request, "Order service added successfully.")
         return response
+
+    def form_invalid(self, form):
+        messages.error(self.request, "Unable to add order service. Please fix the form errors.")
+        return super().form_invalid(form)
 
     def get_success_url(self):
         return reverse("order:detail", args=[self.kwargs["order_pk"]])
@@ -516,11 +559,17 @@ class OrderServiceUpdateView(RequiredPermissionMixin, UpdateView):
         return obj
 
     def form_valid(self, form):
-        response = super().form_valid(form)
-        service_image_ops.save_images(self.object, self.request.FILES.getlist("service_images"))
-        service_image_ops.delete_images(self.object, self.request.POST)
-        self.object.order.recalculate_total()
+        with transaction.atomic():
+            response = super().form_valid(form)
+            service_image_ops.save_images(self.object, self.request.FILES.getlist("service_images"))
+            service_image_ops.delete_images(self.object, self.request.POST)
+            self.object.order.recalculate_total()
+        messages.success(self.request, "Order service updated successfully.")
         return response
+
+    def form_invalid(self, form):
+        messages.error(self.request, "Unable to update order service. Please fix the form errors.")
+        return super().form_invalid(form)
 
     def get_success_url(self):
         return reverse("order:detail", args=[self.kwargs["order_pk"]])
@@ -558,6 +607,7 @@ class OrderServiceDeleteView(RequiredPermissionMixin, DeleteView):
         order = self.object.order
         self.object.delete()  # OrderService doesn't subclass SoftDeleteModel according to models.py
         order.recalculate_total()
+        messages.success(self.request, "Order service deleted successfully.")
         return HttpResponseRedirect(self.get_success_url())
 
 
@@ -569,6 +619,7 @@ class OrderServiceCompleteView(RequiredPermissionMixin, View):
         service = get_object_or_404(OrderService, pk=pk, order_id=order_pk)
         service.is_completed = True
         service.save(update_fields=["is_completed"])
+        messages.success(request, "Order service marked as completed.")
         return redirect("order:detail", pk=order_pk)
 
 # ─────────────────────────────────────────────
@@ -591,8 +642,8 @@ class StageAssignView(RequiredPermissionMixin, View):
             raise PermissionDenied("No master selected.")
 
         master = get_object_or_404(get_user_model(), pk=master_id)
-        
         workflow_svc.assign_to_stage(item, master)
+        messages.success(request, f"Assigned to {master.get_full_name() or master.username}.")
 
         next_url = request.POST.get("next") or request.GET.get("next")
         if next_url:
@@ -609,8 +660,8 @@ class StagePromoteView(RequiredPermissionMixin, View):
 
     def post(self, request, order_pk, pk):
         item = get_object_or_404(OrderItem, pk=pk, order_id=order_pk, is_deleted=False)
-
         workflow_svc.promote_stage(item)
+        messages.success(request, "Stage completed and promoted successfully.")
 
         next_url = request.POST.get("next") or request.GET.get("next")
         if next_url:
