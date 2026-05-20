@@ -21,64 +21,32 @@
     .status-delivered   { background: #F3E5F5; color: #7B1FA2; }
     .status-cancelled  { background: #FFEBEE; color: #C62828; }
 
-    .filter-dropdown {
-        position: relative;
-        display: inline-block;
-    }
-    .filter-dropdown-btn {
+    .filter-tabs {
         display: flex;
-        align-items: center;
+        gap: 8px;
+        margin-bottom: 20px;
+        overflow-x: auto;
+        padding-bottom: 4px;
+    }
+    .filter-tab {
         gap: 8px;
         padding: 8px 16px;
-        border: 1px solid var(--border);
-        border-radius: 8px;
-        background: white;
+        border-radius: 20px;
         font-size: 14px;
         font-weight: 500;
-        color: var(--text);
-        cursor: pointer;
-        transition: all 0.2s ease;
-    }
-    .filter-dropdown-btn:hover {
+        color: var(--text-muted);
         background: var(--bg-secondary);
-    }
-    .filter-dropdown-menu {
-        display: none;
-        position: absolute;
-        right: 0;
-        top: 100%;
-        margin-top: 4px;
-        min-width: 160px;
-        background: white;
-        border: 1px solid var(--border);
-        border-radius: 8px;
-        box-shadow: 0 4px 12px rgba(0,0,0,0.1);
-        z-index: 100;
-        overflow: hidden;
-    }
-    .filter-dropdown-menu.show {
-        display: block;
-    }
-    .filter-dropdown-item {
-        display: block;
-        padding: 10px 16px;
-        font-size: 14px;
-        color: var(--text);
         text-decoration: none;
-        transition: background 0.15s ease;
+        transition: all 0.2s ease;
+        white-space: nowrap;
     }
-    .filter-dropdown-item:hover {
-        background: var(--bg-secondary);
+    .filter-tab:hover {
+        background: var(--border);
+        color: var(--text);
     }
-    .filter-dropdown-item.active {
+    .filter-tab.active {
         background: var(--accent);
         color: white;
-    }
-    .filter-label {
-        font-size: 12px;
-        color: var(--text-muted);
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
     }
 </style>
 {% endblock %}
@@ -107,32 +75,19 @@
     <div class="card-container padded">
         <div class="page-header">
             <h2 class="font-serif page-title">All Orders</h2>
-            <div class="flex items-center gap-12">
-                <div class="filter-dropdown">
-                    <button type="button" class="filter-dropdown-btn" onclick="this.nextElementSibling.classList.toggle('show')">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
-                        </svg>
-                        <span>Filter</span>
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <polyline points="6 9 12 15 18 9"></polyline>
-                        </svg>
-                    </button>
-                    <div class="filter-dropdown-menu">
-                        <span class="filter-label" style="display: block; padding: 8px 16px 4px;">Status</span>
-                        <a href="?status=all" class="filter-dropdown-item {% if current_status == 'all' %}active{% endif %}">All</a>
-                        <a href="?status=draft" class="filter-dropdown-item {% if current_status == 'draft' %}active{% endif %}">Draft</a>
-                        <a href="?status=confirmed" class="filter-dropdown-item {% if current_status == 'confirmed' %}active{% endif %}">Confirmed</a>
-                        <a href="?status=completed" class="filter-dropdown-item {% if current_status == 'completed' %}active{% endif %}">Completed</a>
-                        <a href="?status=delivered" class="filter-dropdown-item {% if current_status == 'delivered' %}active{% endif %}">Delivered</a>
-                        <a href="?status=cancelled" class="filter-dropdown-item {% if current_status == 'cancelled' %}active{% endif %}">Cancelled</a>
-                    </div>
-                </div>
-                <a href="{% url 'order:create' %}" class="btn btn-filled-accent font-sans font-500 text-14 flex items-center gap-8" style="text-decoration: none;">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                    New Order
-                </a>
-            </div>
+            <a href="{% url 'order:create' %}" class="btn btn-filled-accent font-sans font-500 text-14 flex items-center gap-8" style="text-decoration: none;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                New Order
+            </a>
+        </div>
+
+        <div class="filter-tabs">
+            <a href="?status=all" class="filter-tab {% if current_status == 'all' %}active{% endif %}">All</a>
+            <a href="?status=draft" class="filter-tab {% if current_status == 'draft' %}active{% endif %}">Draft</a>
+            <a href="?status=confirmed" class="filter-tab {% if current_status == 'confirmed' %}active{% endif %}">Confirmed</a>
+            <a href="?status=completed" class="filter-tab {% if current_status == 'completed' %}active{% endif %}">Completed</a>
+            <a href="?status=delivered" class="filter-tab {% if current_status == 'delivered' %}active{% endif %}">Delivered</a>
+            <a href="?status=cancelled" class="filter-tab {% if current_status == 'cancelled' %}active{% endif %}">Cancelled</a>
         </div>
 
         {% if orders %}
@@ -200,16 +155,3 @@
 </div>
 
 {% endblock content %}
-
-{% block extra_js %}
-<script>
-document.addEventListener('click', function(e) {
-    const dropdowns = document.querySelectorAll('.filter-dropdown-menu');
-    dropdowns.forEach(menu => {
-        if (!menu.contains(e.target) && !menu.previousElementSibling.contains(e.target)) {
-            menu.classList.remove('show');
-        }
-    });
-});
-</script>
-{% endblock %}

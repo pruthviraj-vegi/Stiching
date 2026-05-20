@@ -511,6 +511,33 @@ class OrderServiceCreateView(RequiredPermissionMixin, CreateView):
         kwargs['order'] = get_object_or_404(Order, pk=self.kwargs["order_pk"])
         return kwargs
 
+    def get_initial(self):
+        initial = super().get_initial()
+        order_pk = self.kwargs.get("order_pk")
+
+        # Prefer existing service delivery date if present.
+        last_service = (
+            OrderService.objects
+            .filter(order_id=order_pk, delivery_date__isnull=False)
+            .order_by("-pk")
+            .first()
+        )
+        if last_service and last_service.delivery_date:
+            initial["delivery_date"] = last_service.delivery_date
+            return initial
+
+        # Else use the first order item that has a delivery date.
+        first_item_with_date = (
+            OrderItem.objects
+            .filter(order_id=order_pk, is_deleted=False, delivery_date__isnull=False)
+            .order_by("pk")
+            .first()
+        )
+        if first_item_with_date and first_item_with_date.delivery_date:
+            initial["delivery_date"] = first_item_with_date.delivery_date
+
+        return initial
+
     def form_valid(self, form):
         form.instance.order_id = self.kwargs["order_pk"]
         with transaction.atomic():
