@@ -97,13 +97,16 @@ class OrderItemForm(forms.ModelForm):
                 attrs={"class": "form-input", "placeholder": "0.00", "step": "0.01"}
             ),
             "delivery_date": forms.DateInput(
-                attrs={"class": "form-input", "type": "date"}
+                format="%d-%m-%Y",
+                attrs={"class": "form-input js-date", "type": "text", "placeholder": "DD-MM-YYYY"}
             ),
             "trial_date": forms.DateInput(
-                attrs={"class": "form-input", "type": "date"}
+                format="%d-%m-%Y",
+                attrs={"class": "form-input js-date", "type": "text", "placeholder": "DD-MM-YYYY"}
             ),
             "function_date": forms.DateInput(
-                attrs={"class": "form-input", "type": "date"}
+                format="%d-%m-%Y",
+                attrs={"class": "form-input js-date", "type": "text", "placeholder": "DD-MM-YYYY"}
             ),
             "cloth_image": forms.ClearableFileInput(attrs={"class": "form-input"}),
             "special_notes": forms.Textarea(
@@ -119,6 +122,9 @@ class OrderItemForm(forms.ModelForm):
         self.order = kwargs.pop("order", None)
         super().__init__(*args, **kwargs)
         self.fields["garment_type"].queryset = GarmentType.objects.filter(is_deleted=False)
+        self.fields["delivery_date"].input_formats = ["%d-%m-%Y", "%Y-%m-%d"]
+        self.fields["trial_date"].input_formats = ["%d-%m-%Y", "%Y-%m-%d"]
+        self.fields["function_date"].input_formats = ["%d-%m-%Y", "%Y-%m-%d"]
 
         if self.order:
             self.fields["base_measurement"].queryset = CustomerMeasurement.objects.filter(
@@ -218,7 +224,8 @@ class OrderServiceForm(forms.ModelForm):
                 attrs={"class": "form-input", "placeholder": "0.00", "step": "0.01"}
             ),
             "delivery_date": forms.DateInput(
-                attrs={"class": "form-input", "type": "date"}
+                format="%d-%m-%Y",
+                attrs={"class": "form-input js-date", "type": "text", "placeholder": "DD-MM-YYYY"}
             ),
             "notes": forms.TextInput(
                 attrs={"class": "form-input", "placeholder": "Optional details..."}
@@ -233,6 +240,7 @@ class OrderServiceForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         from .models import ServiceType
         self.fields["service_type"].queryset = ServiceType.objects.filter(is_active=True)
+        self.fields["delivery_date"].input_formats = ["%d-%m-%Y", "%Y-%m-%d"]
 
     def clean_unit_price(self):
         unit_price = self.cleaned_data.get("unit_price")
@@ -245,4 +253,3 @@ class OrderServiceForm(forms.ModelForm):
         if quantity is not None and quantity < 1:
             raise forms.ValidationError("Quantity must be at least 1.")
         return quantity
-
