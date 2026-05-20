@@ -7,6 +7,7 @@ from django.views.generic import ListView, CreateView, UpdateView, DeleteView
 from django.urls import reverse_lazy
 from django.http import HttpResponseRedirect
 from django.contrib.auth import get_user_model
+from django.contrib import messages
 
 from base.decorators import RequiredPermissionMixin
 
@@ -26,6 +27,12 @@ class CustomerListView(RequiredPermissionMixin, ListView):
 
     def get_queryset(self):
         return Customer.objects.filter(is_deleted=False)
+
+    def get(self, request, *args, **kwargs):
+        queryset = self.get_queryset()
+        if not queryset.exists():
+            messages.info(request, "No customer data found yet. Create your first customer.")
+        return super().get(request, *args, **kwargs)
 
 
 class CustomerCreateView(RequiredPermissionMixin, CreateView):
@@ -49,6 +56,7 @@ class CustomerCreateView(RequiredPermissionMixin, CreateView):
     def form_valid(self, form):
         form.instance.created_by = self.request.user
         response = super().form_valid(form)
+        messages.success(self.request, f"Customer '{self.object.name}' created successfully.")
         
         if self.request.POST.get('_popup') or self.request.GET.get('_popup'):
             from django.shortcuts import render
@@ -58,6 +66,10 @@ class CustomerCreateView(RequiredPermissionMixin, CreateView):
             })
             
         return response
+
+    def form_invalid(self, form):
+        messages.error(self.request, "Unable to create customer. Please fix the highlighted errors.")
+        return super().form_invalid(form)
 
 
 class CustomerUpdateView(RequiredPermissionMixin, UpdateView):
@@ -78,6 +90,15 @@ class CustomerUpdateView(RequiredPermissionMixin, UpdateView):
         context["submit_label"] = "Save Changes"
         return context
 
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        messages.success(self.request, f"Customer '{self.object.name}' updated successfully.")
+        return response
+
+    def form_invalid(self, form):
+        messages.error(self.request, "Unable to update customer. Please fix the highlighted errors.")
+        return super().form_invalid(form)
+
 
 class CustomerDeleteView(RequiredPermissionMixin, DeleteView):
     """Soft-delete a customer (never hard delete)."""
@@ -92,5 +113,7 @@ class CustomerDeleteView(RequiredPermissionMixin, DeleteView):
 
     def form_valid(self, form):
         self.object = self.get_object()
+        customer_name = self.object.name
         self.object.soft_delete()
+        messages.success(self.request, f"Customer '{customer_name}' deleted successfully.")
         return HttpResponseRedirect(self.success_url)
