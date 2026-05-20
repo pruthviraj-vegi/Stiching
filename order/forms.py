@@ -3,10 +3,21 @@ Forms for the order app.
 """
 
 from django import forms
+from datetime import date
+import calendar
 from .models import Order, OrderItem, OrderItemAddOn, OrderItemDesignImage, DesignWork, OrderService
 from customer.models import Customer
 from garment.models import GarmentType
 from measurement.models import CustomerMeasurement
+
+
+def _one_month_from_today():
+    today = date.today()
+    year = today.year + (1 if today.month == 12 else 0)
+    month = 1 if today.month == 12 else today.month + 1
+    last_day = calendar.monthrange(year, month)[1]
+    day = min(today.day, last_day)
+    return date(year, month, day)
 
 
 class OrderCreateForm(forms.ModelForm):
@@ -147,9 +158,12 @@ class OrderItemForm(forms.ModelForm):
         dw_type = cleaned_data.get("design_work_type")
         dw_image = cleaned_data.get("design_image")
         price = cleaned_data.get("price")
+        delivery_date = cleaned_data.get("delivery_date")
 
         if price is not None and price <= 0:
             self.add_error("price", "Price must be greater than 0.")
+        if not delivery_date:
+            cleaned_data["delivery_date"] = _one_month_from_today()
 
         if has_dw:
             if not dw_type:
@@ -253,3 +267,12 @@ class OrderServiceForm(forms.ModelForm):
         if quantity is not None and quantity < 1:
             raise forms.ValidationError("Quantity must be at least 1.")
         return quantity
+
+    def clean(self):
+        cleaned_data = super().clean()
+        delivery_date = cleaned_data.get("delivery_date")
+
+        if not delivery_date:
+            cleaned_data["delivery_date"] = _one_month_from_today()
+
+        return cleaned_data

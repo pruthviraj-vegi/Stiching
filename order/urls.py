@@ -32,6 +32,7 @@ urlpatterns = [
 
     # Order Services
     path("<int:order_pk>/services/add/", views.OrderServiceCreateView.as_view(), name="service_add"),
+    path("<int:order_pk>/services/<int:pk>/", views.OrderServiceDetailView.as_view(), name="service_detail"),
     path("<int:order_pk>/services/<int:pk>/edit/", views.OrderServiceUpdateView.as_view(), name="service_update"),
     path("<int:order_pk>/services/<int:pk>/delete/", views.OrderServiceDeleteView.as_view(), name="service_delete"),
     path("<int:order_pk>/services/<int:pk>/complete/", views.OrderServiceCompleteView.as_view(), name="service_complete"),

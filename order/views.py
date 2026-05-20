@@ -8,6 +8,7 @@ from django.urls import reverse_lazy, reverse
 from django.http import HttpResponseRedirect
 from django.core.exceptions import PermissionDenied
 from django.core.exceptions import ValidationError
+from django.core.paginator import Paginator
 from django.shortcuts import get_object_or_404, redirect
 from django.contrib import messages
 from django.contrib.auth import get_user_model
@@ -207,6 +208,8 @@ class WorkListView(RequiredPermissionMixin, ListView):
     model = OrderItem
     template_name = "order/order_item/work_list.html"
     context_object_name = "items"
+    items_per_page = 8
+    services_per_page = 8
 
     def dispatch(self, request, *args, **kwargs):
         if not request.user.is_superuser:
@@ -252,9 +255,43 @@ class WorkListView(RequiredPermissionMixin, ListView):
 
         return qs.order_by("-is_urgent", "delivery_date")
 
+    def get_service_queryset(self):
+        status = self.request.GET.get('status', 'pending')
+
+        qs = (
+            OrderService.objects
+            .filter(order__is_deleted=False)
+            .select_related("order", "order__customer", "service_type")
+        )
+
+        if status == "delivered":
+            qs = qs.filter(is_completed=True)
+        else:
+            # Show active/in-progress services for all non-delivered tabs.
+            qs = qs.filter(is_completed=False)
+
+        return qs.order_by("delivery_date", "-created_at")
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["current_status"] = self.request.GET.get('status', 'pending')
+
+        items_qs = self.get_queryset()
+        services_qs = self.get_service_queryset()
+
+        item_paginator = Paginator(items_qs, self.items_per_page)
+        service_paginator = Paginator(services_qs, self.services_per_page)
+
+        item_page_number = self.request.GET.get("item_page")
+        service_page_number = self.request.GET.get("service_page")
+
+        items_page_obj = item_paginator.get_page(item_page_number)
+        services_page_obj = service_paginator.get_page(service_page_number)
+
+        context["items"] = items_page_obj.object_list
+        context["services"] = services_page_obj.object_list
+        context["items_page_obj"] = items_page_obj
+        context["services_page_obj"] = services_page_obj
         return context
 
 
@@ -559,6 +596,27 @@ class OrderServiceCreateView(RequiredPermissionMixin, CreateView):
         context["order"] = Order.objects.get(pk=self.kwargs["order_pk"])
         context["page_title"] = "Add Order Service"
         context["submit_label"] = "Add Service"
+        return context
+
+
+class OrderServiceDetailView(RequiredPermissionMixin, DetailView):
+    """Detail view for an individual order service."""
+    required_permission = "order.view_orderservice"
+    model = OrderService
+    template_name = "order/order_service/orderservice_detail.html"
+    context_object_name = "service"
+
+    def get_queryset(self):
+        return (
+            OrderService.objects
+            .filter(order_id=self.kwargs["order_pk"])
+            .select_related("order", "order__customer", "service_type")
+            .prefetch_related("images")
+        )
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["order"] = self.object.order
         return context
 
 

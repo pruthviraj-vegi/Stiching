@@ -265,6 +265,9 @@
                         <div style="display: flex; align-items: center; gap: 20px;">
                             <div class="item-price">₹{{ service.total_price }}</div>
                             <div class="item-actions">
+                                <a href="{% url 'order:service_detail' order.pk service.pk %}" class="icon-btn" title="View Service">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                                </a>
                                 {% if not service.is_completed %}
                                 <form method="post" action="{% url 'order:service_complete' order.pk service.pk %}" style="margin:0;">
                                     {% csrf_token %}

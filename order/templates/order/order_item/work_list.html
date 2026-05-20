@@ -59,6 +59,34 @@
         background: var(--accent);
         color: white;
     }
+    .work-card {
+        margin-top: 20px;
+    }
+    .card-header-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 12px;
+    }
+    .pager {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+        margin-top: 12px;
+    }
+    .pager-link {
+        display: inline-block;
+        padding: 6px 12px;
+        border-radius: 14px;
+        background: var(--bg-secondary);
+        color: var(--text);
+        text-decoration: none;
+        font-size: 12px;
+    }
+    .pager-link.disabled {
+        pointer-events: none;
+        opacity: 0.5;
+    }
 </style>
 {% endblock %}
 
@@ -104,6 +132,12 @@
             <a href="?status=delivered" class="filter-tab {% if current_status == 'delivered' %}active{% endif %}">Delivered</a>
         </div>
 
+        {% if items or services %}
+        <div class="card-container padded work-card">
+            <div class="card-header-row">
+                <h3 class="font-serif text-18" style="margin:0;">Order Item Works</h3>
+                <span class="text-12 text-muted">Showing {{ items|length }} on this page</span>
+            </div>
         {% if items %}
         <table class="text-14">
             <thead>
@@ -162,6 +196,90 @@
                 {% endfor %}
             </tbody>
         </table>
+        <div class="pager">
+            {% if items_page_obj.has_previous %}
+            <a class="pager-link" href="?status={{ current_status }}&item_page={{ items_page_obj.previous_page_number }}&service_page={{ services_page_obj.number }}">Previous</a>
+            {% else %}
+            <span class="pager-link disabled">Previous</span>
+            {% endif %}
+            <span class="pager-link">Page {{ items_page_obj.number }} / {{ items_page_obj.paginator.num_pages }}</span>
+            {% if items_page_obj.has_next %}
+            <a class="pager-link" href="?status={{ current_status }}&item_page={{ items_page_obj.next_page_number }}&service_page={{ services_page_obj.number }}">Next</a>
+            {% else %}
+            <span class="pager-link disabled">Next</span>
+            {% endif %}
+        </div>
+        {% else %}
+        <div class="text-center mt-32 mb-32">
+            <p class="text-muted mb-20">No item works found for this status.</p>
+        </div>
+        {% endif %}
+        </div>
+
+        <div class="card-container padded work-card">
+            <div class="card-header-row">
+                <h3 class="font-serif text-18" style="margin:0;">Service Works</h3>
+                <span class="text-12 text-muted">Showing {{ services|length }} on this page</span>
+            </div>
+        {% if services %}
+            <table class="text-14">
+                <thead>
+                    <tr>
+                        <th>Service #</th>
+                        <th>Customer</th>
+                        <th>Service</th>
+                        <th>Qty</th>
+                        <th>Delivery Date</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for service in services %}
+                    <tr>
+                        <td class="font-500">{{ service.order.invoice_number }}-S{{ service.pk }}</td>
+                        <td>{{ service.order.customer.name }}</td>
+                        <td>{{ service.service_type.name }}</td>
+                        <td>{{ service.quantity }}</td>
+                        <td>{{ service.delivery_date|date:"d M Y"|default:"Not Set" }}</td>
+                        <td>
+                            {% if service.is_completed %}
+                                <span class="status-pill status-delivered">Delivered</span>
+                            {% else %}
+                                <span class="status-pill status-pending">Pending</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="flex gap-8">
+                                <a href="{% url 'order:service_detail' service.order.pk service.pk %}" class="icon-btn" title="View Service">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            <div class="pager">
+                {% if services_page_obj.has_previous %}
+                <a class="pager-link" href="?status={{ current_status }}&item_page={{ items_page_obj.number }}&service_page={{ services_page_obj.previous_page_number }}">Previous</a>
+                {% else %}
+                <span class="pager-link disabled">Previous</span>
+                {% endif %}
+                <span class="pager-link">Page {{ services_page_obj.number }} / {{ services_page_obj.paginator.num_pages }}</span>
+                {% if services_page_obj.has_next %}
+                <a class="pager-link" href="?status={{ current_status }}&item_page={{ items_page_obj.number }}&service_page={{ services_page_obj.next_page_number }}">Next</a>
+                {% else %}
+                <span class="pager-link disabled">Next</span>
+                {% endif %}
+            </div>
+        {% endif %}
+        {% if not services %}
+        <div class="text-center mt-32 mb-32">
+            <p class="text-muted mb-20">No service works found for this status.</p>
+        </div>
+        {% endif %}
+        </div>
         {% else %}
         <div class="text-center mt-32 mb-32">
             <p class="text-muted mb-20">No works found for this status.</p>

@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+
+{% block title %}Service Detail - The Bespoke Tailor{% endblock %}
+
+{% block utility_bar %}
+<div class="utility-bar flex items-center justify-between">
+    <div></div>
+    <div class="breadcrumb text-14">
+        <a href="{% url 'base:home' %}">Home</a>
+        <span class="breadcrumb-slash text-muted">/</span>
+        <a href="{% url 'order:list' %}">Orders</a>
+        <span class="breadcrumb-slash text-muted">/</span>
+        <a href="{% url 'order:detail' order.pk %}">{{ order.invoice_number }}</a>
+        <span class="breadcrumb-slash text-muted">/</span>
+        <span class="active font-500">Service #{{ service.pk }}</span>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="page-container">
+    <div class="card-container padded">
+        <div class="page-header">
+            <h2 class="font-serif page-title">{{ service.service_type.name }}</h2>
+            <div class="flex items-center gap-8">
+                {% if service.is_completed %}
+                <span class="pill pill-green text-12">Completed</span>
+                {% else %}
+                <span class="pill pill-gray text-12">Pending</span>
+                {% endif %}
+                <a href="{% url 'order:detail' order.pk %}" class="btn btn-outline-accent font-sans font-500 text-13" style="text-decoration: none;">Back to Order</a>
+            </div>
+        </div>
+
+        <div class="detail-grid mb-24" style="display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:14px;">
+            <div>
+                <div class="text-11 text-muted">Invoice</div>
+                <div class="font-500">{{ order.invoice_number }}</div>
+            </div>
+            <div>
+                <div class="text-11 text-muted">Customer</div>
+                <div class="font-500">{{ order.customer.name }}</div>
+            </div>
+            <div>
+                <div class="text-11 text-muted">Quantity</div>
+                <div class="font-500">{{ service.quantity }}</div>
+            </div>
+            <div>
+                <div class="text-11 text-muted">Unit Price</div>
+                <div class="font-500">₹{{ service.unit_price }}</div>
+            </div>
+            <div>
+                <div class="text-11 text-muted">Total</div>
+                <div class="font-500">₹{{ service.total_price }}</div>
+            </div>
+            <div>
+                <div class="text-11 text-muted">Delivery Date</div>
+                <div class="font-500">{{ service.delivery_date|date:"d M Y"|default:"Not Set" }}</div>
+            </div>
+        </div>
+
+        {% if service.notes %}
+        <div class="mb-24">
+            <h3 class="font-serif text-16 mb-8">Notes</h3>
+            <div class="text-14">{{ service.notes }}</div>
+        </div>
+        {% endif %}
+
+        {% if service.voice_note %}
+        <div class="mb-24">
+            <h3 class="font-serif text-16 mb-8">Voice Note</h3>
+            <audio controls style="max-width: 420px; width: 100%;">
+                <source src="{{ service.voice_note.url }}">
+            </audio>
+        </div>
+        {% endif %}
+
+        <div>
+            <h3 class="font-serif text-16 mb-12">Service Images</h3>
+            {% if service.images.all %}
+            <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:12px;">
+                {% for image in service.images.all %}
+                <a href="{{ image.image.url }}" target="_blank" style="display:block; border:1px solid var(--border); border-radius:8px; overflow:hidden; text-decoration:none;">
+                    <img src="{{ image.image.url }}" alt="Service image {{ forloop.counter }}" style="width:100%; height:170px; object-fit:cover; display:block;">
+                    {% if image.caption %}
+                    <div class="text-12 text-muted" style="padding:8px;">{{ image.caption }}</div>
+                    {% endif %}
+                </a>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="text-muted mb-0">No images uploaded for this service.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
