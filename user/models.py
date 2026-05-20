@@ -42,6 +42,12 @@ class CustomUser(AbstractBaseUser, PermissionsMixin, SoftDeleteModel):
     is_active = models.BooleanField(default=True)
     date_joined = models.DateTimeField(auto_now_add=True)
 
+    class Meta:
+        indexes = [
+            models.Index(fields=["is_deleted"]),
+            models.Index(fields=["date_joined"]),
+        ]
+
     # --- ADDED TO FIX MIGRATION ERROR ---
     # These fields are required to avoid clashes with the default User model's
     # reverse accessors when you have a custom user model.

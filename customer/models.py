@@ -66,6 +66,13 @@ class Customer(SoftDeleteModel):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    class Meta:
+        indexes = [
+            models.Index(fields=["is_deleted"]),
+            models.Index(fields=["created_by", "is_deleted"]),
+            models.Index(fields=["created_at"]),
+        ]
+
     def __str__(self):
         return f"{self.name} ({self.phone_number})"
 

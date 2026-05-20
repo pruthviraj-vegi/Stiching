@@ -26,6 +26,12 @@ class GarmentType(SoftDeleteModel):
     description = models.TextField(blank=True)
     created_at  = models.DateTimeField(auto_now_add=True)
 
+    class Meta:
+        indexes = [
+            models.Index(fields=["is_deleted"]),
+            models.Index(fields=["created_at"]),
+        ]
+
     def __str__(self):
         return self.name
 
@@ -56,6 +62,13 @@ class MeasurementField(SoftDeleteModel):
         verbose_name="Reference Image",
     )
     created_at    = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["is_deleted"]),
+            models.Index(fields=["display_label"]),
+            models.Index(fields=["created_at"]),
+        ]
 
     def __str__(self):
         return self.display_label
@@ -96,6 +109,11 @@ class GarmentMeasurementField(SoftDeleteModel):
         verbose_name_plural = "Garment Measurement Fields"
         unique_together = ("garment_type", "field")
         ordering        = ["display_order"]
+        indexes = [
+            models.Index(fields=["is_deleted"]),
+            models.Index(fields=["garment_type", "is_deleted", "display_order"]),
+            models.Index(fields=["field", "is_deleted"]),
+        ]
 
     def __str__(self):
         return f"{self.garment_type.name} - {self.field.name}"

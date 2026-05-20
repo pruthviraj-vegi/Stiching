@@ -31,6 +31,14 @@ class CustomerMeasurement(SoftDeleteModel):
     created_at   = models.DateTimeField(auto_now_add=True)
     updated_at   = models.DateTimeField(auto_now=True)
 
+    class Meta:
+        indexes = [
+            models.Index(fields=["is_deleted"]),
+            models.Index(fields=["customer", "is_deleted"]),
+            models.Index(fields=["garment_type", "is_deleted"]),
+            models.Index(fields=["created_at"]),
+        ]
+
     def __str__(self):
         return f"{self.customer.name} — {self.label}"
 
@@ -65,7 +73,10 @@ class MeasurementValue(models.Model):
                 name="unique_field_per_customer_measurement",
             ),
         ]
+        indexes = [
+            models.Index(fields=["customer_measurement"]),
+            models.Index(fields=["field"]),
+        ]
 
     def __str__(self):
         return f"{self.field.display_label}: {self.value}"
-

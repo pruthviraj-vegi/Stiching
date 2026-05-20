@@ -55,6 +55,9 @@ class Stage(models.Model):
 
     class Meta:
         ordering = ["order"]
+        indexes = [
+            models.Index(fields=["role", "order"]),
+        ]
 
     def __str__(self):
         return self.name
@@ -95,6 +98,10 @@ class WorkflowStage(models.Model):
     class Meta:
         ordering = ["order"]
         unique_together = [("workflow", "stage"), ("workflow", "order")]
+        indexes = [
+            models.Index(fields=["workflow", "order"]),
+            models.Index(fields=["stage"]),
+        ]
 
     def __str__(self):
         return f"{self.workflow.name} → Step {self.order}: {self.stage.name}"
@@ -131,6 +138,12 @@ class Order(SoftDeleteModel):
 
     class Meta:
         ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["is_deleted", "created_at"]),
+            models.Index(fields=["status", "is_deleted"]),
+            models.Index(fields=["customer", "is_deleted"]),
+            models.Index(fields=["order_date"]),
+        ]
 
     def __str__(self):
         return f"{self.invoice_number} — {self.customer.name}"
@@ -323,6 +336,16 @@ class OrderItem(SoftDeleteModel):
     created_at       = models.DateTimeField(auto_now_add=True)
     updated_at       = models.DateTimeField(auto_now=True)
 
+    class Meta:
+        indexes = [
+            models.Index(fields=["is_deleted", "order"]),
+            models.Index(fields=["is_deleted", "current_stage"]),
+            models.Index(fields=["is_deleted", "is_delivered"]),
+            models.Index(fields=["is_deleted", "is_urgent", "delivery_date"]),
+            models.Index(fields=["workflow", "current_stage"]),
+            models.Index(fields=["created_at"]),
+        ]
+
     def __str__(self):
         return f"{self.item_number or self.order.invoice_number} — {self.garment_type.name}"
 
@@ -470,6 +493,12 @@ class DesignWork(models.Model):
     notes        = models.TextField(blank=True)
     created_at   = models.DateTimeField(auto_now_add=True)
 
+    class Meta:
+        indexes = [
+            models.Index(fields=["work_type"]),
+            models.Index(fields=["created_at"]),
+        ]
+
     def __str__(self):
         return f"{self.get_work_type_display()} — {self.order_item}"
 
@@ -503,6 +532,12 @@ class OrderItemStageHistory(models.Model):
     class Meta:
         ordering = ["started_at"]
         verbose_name_plural = "Order item stage histories"
+        indexes = [
+            models.Index(fields=["order_item", "started_at"]),
+            models.Index(fields=["assigned_to", "completed_at"]),
+            models.Index(fields=["stage", "completed_at"]),
+            models.Index(fields=["completed_at"]),
+        ]
 
     def __str__(self):
         return f"{self.order_item} → {self.stage} ({self.assigned_to or 'unassigned'})"
@@ -524,6 +559,11 @@ class OrderItemAddOn(models.Model):
     notes      = models.CharField(max_length=255, blank=True)  # optional detail
     created_at = models.DateTimeField(auto_now_add=True)
 
+    class Meta:
+        indexes = [
+            models.Index(fields=["order_item", "created_at"]),
+        ]
+
     def __str__(self):
         return f"{self.name}: ₹{self.amount}"
 
@@ -543,6 +583,11 @@ class OrderItemDesignImage(models.Model):
     image      = models.ImageField(upload_to="orders/designs/")
     caption    = models.CharField(max_length=150, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["order_item", "created_at"]),
+        ]
 
     def __str__(self):
         return f"Design #{self.pk} for {self.order_item}"
@@ -566,6 +611,9 @@ class ServiceType(models.Model):
 
     class Meta:
         ordering = ["name"]
+        indexes = [
+            models.Index(fields=["is_active", "name"]),
+        ]
 
     def __str__(self):
         return self.name
@@ -597,6 +645,14 @@ class OrderService(models.Model):
         help_text="Audio instructions for this service",
     )
     created_at   = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["order", "is_completed"]),
+            models.Index(fields=["order", "created_at"]),
+            models.Index(fields=["service_type", "is_completed"]),
+            models.Index(fields=["delivery_date", "is_completed"]),
+        ]
 
     def __str__(self):
         return f"{self.service_type.name} x{self.quantity} — ₹{self.total_price}"
@@ -631,6 +687,11 @@ class OrderServiceImage(models.Model):
     image      = models.ImageField(upload_to="orders/services/images/")
     caption    = models.CharField(max_length=150, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["service", "created_at"]),
+        ]
 
     def __str__(self):
         return f"Image #{self.pk} for {self.service}"
