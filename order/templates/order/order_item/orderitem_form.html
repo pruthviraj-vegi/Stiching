@@ -1,0 +1,1492 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{{ page_title|default:"Order Item" }} - The Bespoke Tailor{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+<style>
+    /* ── Measurement Section ── */
+    .collapsible-section {
+        background: var(--card-bg);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+        overflow: hidden;
+    }
+    .collapsible-toggle {
+        display: flex; align-items: center; justify-content: space-between;
+        padding: 12px 20px; cursor: pointer; user-select: none;
+        background: rgba(192, 98, 47, 0.03);
+        border-bottom: 1px solid transparent;
+        transition: all 0.15s ease;
+    }
+    .collapsible-toggle:hover { background: rgba(192, 98, 47, 0.06); }
+    .collapsible-toggle.open { border-bottom-color: var(--border); }
+    .collapsible-body { display: none; padding: 16px 20px; }
+    .collapsible-body.show { display: block; }
+
+    .measurement-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+        gap: 12px;
+    }
+    .mfield-group { display: flex; flex-direction: column; gap: 3px; }
+    .mfield-label { font-size: 13px; font-weight: 500; color: #333; display: flex; align-items: center; gap: 6px; }
+    .mfield-thumb { width: 18px; height: 18px; border-radius: 3px; object-fit: cover; }
+    .mfield-input {
+        padding: 7px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+        font-family: var(--font-sans); font-size: 13px; transition: border-color 0.15s ease;
+    }
+    .mfield-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px rgba(192, 98, 47, 0.1); }
+    .mfield-hint { font-size: 11px; color: var(--muted-text); }
+
+    .measurement-empty, .measurement-loading {
+        text-align: center; padding: 20px; color: var(--muted-text); font-size: 13px;
+    }
+    .measurement-actions {
+        display: flex; align-items: center; gap: 12px;
+        margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border);
+    }
+
+    /* ── Blouse Design Section ── */
+    .blouse-section { display: none; }
+    .blouse-section.show { display: block; }
+
+    /* ── Add-on Row ── */
+    .addon-row {
+        display: grid; grid-template-columns: 2fr 1fr 2fr auto; gap: 8px;
+        align-items: center; margin-bottom: 8px;
+    }
+    .addon-row input { padding: 7px 10px; font-size: 13px; }
+    .addon-remove {
+        width: 28px; height: 28px; border: none; background: transparent;
+        cursor: pointer; color: var(--muted-text); display: flex; align-items: center; justify-content: center;
+        border-radius: 4px; transition: all 0.15s;
+    }
+    .addon-remove:hover { background: #FFEBEE; color: #C62828; }
+
+    /* ── Design Images ── */
+    .design-images-grid {
+        display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 12px;
+    }
+    .design-thumb {
+        width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--radius-sm);
+        border: 1px solid var(--border);
+    }
+    
+    /* ── Local Previews ── */
+    .image-preview-container {
+        display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px;
+    }
+    .local-preview-thumb {
+        height: 60px; object-fit: cover; border-radius: var(--radius-sm); border: 1px solid var(--border);
+        box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+
+    /* ── Toast ── */
+    .toast {
+        position: fixed; bottom: 24px; right: 24px;
+        background: #1E1E1E; color: white; padding: 14px 24px;
+        border-radius: var(--radius-md); font-size: 14px; font-family: var(--font-sans);
+        box-shadow: 0 8px 24px rgba(0,0,0,0.25); z-index: 9999;
+        opacity: 0; transform: translateY(12px); transition: all 0.3s ease; pointer-events: none;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .toast.error { background: #C62828; }
+    .toast.success { background: #2E7D32; }
+
+    .saved-badge {
+        display: inline-flex; align-items: center; gap: 6px;
+        padding: 4px 12px; background: #E8F5E9; color: #2E7D32;
+        border-radius: 20px; font-size: 12px; font-weight: 600;
+    }
+
+    /* ── Custom File Upload Box ── */
+    .image-upload-box {
+        position: relative; border: 2px dashed var(--border); border-radius: var(--radius-md);
+        background: #FAFAFA; padding: 24px 16px; text-align: center; cursor: pointer;
+        transition: all 0.2s ease; display: flex; flex-direction: column; align-items: center; justify-content: center;
+        min-height: 100px;
+        font-size: 0; color: transparent; /* Hide Django default text */
+    }
+    .image-upload-box:hover { border-color: var(--accent); background: rgba(192, 98, 47, 0.03); }
+    .image-upload-box input[type="file"] {
+        position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+        opacity: 0; cursor: pointer; z-index: 10;
+    }
+    .image-upload-box a, .image-upload-box label, .image-upload-box input[type="checkbox"], .image-upload-box br {
+        display: none; /* Hide Django clearable output elements */
+    }
+    .image-upload-icon { color: var(--muted-text); margin-bottom: 8px; transition: color 0.2s; }
+    .image-upload-box:hover .image-upload-icon { color: var(--accent); }
+    .image-upload-text { font-size: 13px; font-weight: 500; color: #333; pointer-events: none; }
+    .image-upload-hint { font-size: 11px; color: var(--muted-text); pointer-events: none; margin-top: 4px; }
+
+    .existing-file-preview {
+        display: flex; align-items: center; gap: 12px; margin-top: 10px;
+        flex-wrap: wrap;
+    }
+    .existing-image-wrapper {
+        position: relative; display: inline-block; border-radius: var(--radius-sm);
+    }
+    .existing-image-wrapper img {
+        width: 64px; height: 64px; object-fit: cover; border-radius: var(--radius-sm); border: 1px solid var(--border);
+        transition: all 0.2s ease; display: block;
+    }
+    .existing-image-wrapper audio {
+        height: 36px; transition: all 0.2s ease; display: block;
+    }
+    .remove-checkbox { display: none; }
+    .remove-badge {
+        position: absolute; top: -8px; right: -8px; z-index: 20;
+        width: 22px; height: 22px; background: #C62828; color: white;
+        border-radius: 50%; display: flex; align-items: center; justify-content: center;
+        cursor: pointer; box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        opacity: 0; transform: scale(0.8); transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+    .existing-image-wrapper:hover .remove-badge { opacity: 1; transform: scale(1); }
+    .remove-checkbox:checked ~ img, .remove-checkbox:checked ~ audio {
+        opacity: 0.3; filter: grayscale(100%);
+    }
+    .remove-checkbox:checked ~ .remove-badge {
+        opacity: 1; transform: scale(1) rotate(45deg); background: #555;
+    }
+
+    /* ── Section Label ── */
+    .section-label {
+        font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;
+        color: var(--muted-text); margin-bottom: 12px; padding-bottom: 6px;
+        border-bottom: 1px solid var(--border);
+    }
+    /* ── Form Cards (Groups) ── */
+    .form-card {
+        background: #ffffff;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-lg);
+        margin-bottom: 24px;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.02);
+        overflow: hidden;
+    }
+    .form-card-header {
+        background: rgba(192,98,47,0.03);
+        padding: 14px 20px;
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        color: var(--accent);
+    }
+    .form-card-title {
+        font-family: var(--font-serif);
+        font-size: 16px;
+        font-weight: 600;
+        color: #111;
+        flex: 1;
+    }
+    .form-card-body {
+        padding: 20px;
+    }
+
+    /* ── Preview ── */
+    .preview-section {
+        margin-bottom: 20px;
+    }
+    .preview-section-title {
+        font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px;
+        color: var(--accent); margin-bottom: 10px; padding-bottom: 6px;
+        border-bottom: 1px solid var(--border);
+    }
+    .preview-grid {
+        display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px;
+    }
+    .preview-field {
+        display: flex; flex-direction: column; gap: 2px;
+    }
+    .preview-label {
+        font-size: 11px; font-weight: 600; color: var(--muted-text); text-transform: uppercase; letter-spacing: 0.3px;
+    }
+    .preview-value {
+        font-size: 14px; font-weight: 500; color: #111;
+    }
+    .preview-value.empty {
+        color: var(--muted-text); font-style: italic; font-weight: 400;
+    }
+    .preview-badge {
+        display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px;
+        border-radius: 4px; font-size: 12px; font-weight: 600;
+    }
+    .preview-badge.yes { background: #E8F5E9; color: #2E7D32; }
+    .preview-badge.no { background: #F5F5F5; color: #757575; }
+    .preview-addon-row {
+        display: flex; justify-content: space-between; align-items: center;
+        padding: 6px 12px; background: #FAFAFA; border-radius: 6px; margin-bottom: 4px;
+        font-size: 13px;
+    }
+    .preview-addon-name { font-weight: 500; }
+    .preview-addon-amount { font-weight: 600; color: var(--accent); }
+    .preview-images {
+        display: flex; gap: 8px; flex-wrap: wrap;
+    }
+    .preview-img-thumb {
+        width: 48px; height: 48px; object-fit: cover; border-radius: 6px;
+        border: 1px solid var(--border);
+    }
+    .preview-notes {
+        background: #FAFAFA; border: 1px solid var(--border); border-radius: 6px;
+        padding: 10px 14px; font-size: 13px; color: #333; white-space: pre-wrap;
+    }
+    /* ── Modal ── */
+    .modal-backdrop {
+        position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+        background: rgba(0, 0, 0, 0.4); backdrop-filter: blur(2px);
+        display: flex; align-items: center; justify-content: center;
+        z-index: 1000; opacity: 0; pointer-events: none; transition: opacity 0.2s ease;
+    }
+    .modal-backdrop.show { opacity: 1; pointer-events: auto; }
+    
+    .modal-content {
+        background: var(--card-bg); width: 90%; max-width: 600px;
+        border-radius: var(--radius-lg); box-shadow: var(--shadow);
+        transform: translateY(20px); transition: transform 0.2s ease;
+        display: flex; flex-direction: column; max-height: 90vh;
+    }
+    .modal-backdrop.show .modal-content { transform: translateY(0); }
+    
+    .modal-header {
+        padding: 16px 24px; border-bottom: 1px solid var(--border);
+        display: flex; align-items: center; justify-content: space-between;
+    }
+    .modal-title { font-family: var(--font-serif); font-size: 18px; font-weight: 600; margin: 0; }
+    .modal-close {
+        background: transparent; border: none; cursor: pointer; color: var(--muted-text);
+        display: flex; align-items: center; justify-content: center; width: 32px; height: 32px;
+        border-radius: 4px; transition: background 0.15s;
+    }
+    .modal-close:hover { background: #f5f5f5; color: #111; }
+    
+    .modal-body { padding: 24px; overflow-y: auto; flex: 1; }
+    
+    .modal-footer {
+        padding: 16px 24px; border-top: 1px solid var(--border);
+        display: flex; align-items: center; justify-content: flex-end; gap: 12px;
+        background: rgba(0,0,0,0.01); border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+    }
+
+    /* ── Wizard Progress ── */
+    .wizard-progress {
+        display: flex; justify-content: space-between; margin-bottom: 32px; position: relative;
+        padding: 0 20px;
+    }
+    .wizard-progress::before {
+        content: ''; position: absolute; top: 18px; left: 40px; right: 40px;
+        height: 2px; background: var(--border); z-index: 1;
+    }
+    .wizard-progress-bar {
+        position: absolute; top: 18px; left: 40px; height: 2px;
+        background: var(--accent); z-index: 1; transition: width 0.3s ease;
+    }
+    .wizard-step-indicator {
+        position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 8px;
+        background: var(--bg); padding: 0 10px; cursor: pointer;
+    }
+    .step-circle {
+        width: 36px; height: 36px; border-radius: 50%; background: #fff;
+        border: 2px solid var(--border); display: flex; align-items: center; justify-content: center;
+        font-size: 15px; font-weight: 600; color: var(--muted-text); transition: all 0.3s ease;
+    }
+    .step-circle.active { border-color: var(--accent); background: var(--accent); color: #fff; }
+    .step-circle.completed { border-color: var(--accent); background: #fff; color: var(--accent); }
+    .step-label { font-size: 13px; font-weight: 500; color: var(--muted-text); transition: color 0.3s ease; }
+    .step-label.active { color: var(--accent); font-weight: 600; }
+
+    /* ── Wizard Step Containers ── */
+    .wizard-step-content { display: none; animation: fadeIn 0.3s ease; }
+    .wizard-step-content.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .wizard-navigation {
+        display: flex; justify-content: space-between; margin-top: 24px;
+        padding-top: 20px; border-top: 1px solid var(--border);
+    }
+</style>
+{% endblock %}
+
+{% block utility_bar %}
+<div class="utility-bar flex items-center justify-between">
+    <div class="breadcrumb text-14 flex items-center" style="gap: 6px;">
+        <a href="{% url 'base:home' %}">Home</a>
+        <span class="breadcrumb-slash text-muted">/</span>
+        <a href="{% url 'order:list' %}">Orders</a>
+        <span class="breadcrumb-slash text-muted">/</span>
+        <a href="{% url 'order:detail' order.pk %}">{{ order.invoice_number }}</a>
+        <span class="breadcrumb-slash text-muted">/</span>
+        <span class="active font-500">{{ page_title|default:"Item" }}</span>
+        
+        {% if object and object.item_number %}
+        <span style="background: rgba(192, 98, 47, 0.1); color: var(--accent); padding: 2px 10px; border-radius: 12px; font-size: 12px; font-weight: 700; margin-left: 8px; letter-spacing: 0.5px;">
+            {{ object.item_number }}
+        </span>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="page-container">
+
+    {% if form.errors %}
+    <div class="alert alert-error mb-20" style="margin: 0 0 16px;">
+        <strong>Please fix the errors below:</strong>
+        <ul style="margin: 8px 0 0 16px; list-style: disc;">
+            {% for field, errors in form.errors.items %}
+                {% for error in errors %}
+                <li>{{ field|title }}: {{ error }}</li>
+                {% endfor %}
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+
+    
+    <div class="wizard-progress">
+        <div class="wizard-progress-bar" id="wizard-progress-bar" style="width: 0%;"></div>
+        <div class="wizard-step-indicator" onclick="goToStep(1)">
+            <div class="step-circle active" id="circle-1">1</div>
+            <div class="step-label active" id="label-1">Garment</div>
+        </div>
+        <div class="wizard-step-indicator" onclick="goToStep(2)">
+            <div class="step-circle" id="circle-2">2</div>
+            <div class="step-label" id="label-2">Schedule</div>
+        </div>
+        <div class="wizard-step-indicator" onclick="goToStep(3)">
+            <div class="step-circle" id="circle-3">3</div>
+            <div class="step-label" id="label-3">Pricing</div>
+        </div>
+        <div class="wizard-step-indicator" onclick="goToStep(4)">
+            <div class="step-circle" id="circle-4">4</div>
+            <div class="step-label" id="label-4">Design</div>
+        </div>
+        <div class="wizard-step-indicator" onclick="goToStep(5)">
+            <div class="step-circle" id="circle-5">5</div>
+            <div class="step-label" id="label-5">Review</div>
+        </div>
+    </div>
+<form method="post" id="item-form" enctype="multipart/form-data">
+        <!-- ═══ WIZARD STEP 1 ═══ -->
+        <div class="wizard-step-content active" id="step-1">
+        {% csrf_token %}
+
+        <!-- ═══ GROUP 1 — GARMENT & MEASUREMENT ═══ -->
+        <div class="form-card">
+            <div class="form-card-header">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
+                <span class="form-card-title">Garment & Measurement</span>
+                <span class="text-12 text-muted font-500">{{ order.customer.name }}</span>
+            </div>
+            <div class="form-card-body">
+                <div style="display: grid; grid-template-columns: 1fr 1fr auto auto; gap: 12px; align-items: end;">
+                    <div class="form-group" style="margin: 0;">
+                        <label for="id_garment_type" class="form-label">Garment Type *</label>
+                        {{ form.garment_type }}
+                    </div>
+                    <div class="form-group" id="measurement-profile-group" style="margin: 0; opacity: 0.5; pointer-events: none;">
+                        <label for="id_base_measurement" class="form-label">Measurement Profile</label>
+                        <select name="base_measurement" id="id_base_measurement" class="form-select" onchange="loadInlineProfile()" disabled>
+                            <option value="" data-garment="all">---------</option>
+                            {% for choice in form.base_measurement.field.queryset %}
+                            <option value="{{ choice.pk }}" data-garment="{{ choice.garment_type_id|default:'' }}" {% if form.base_measurement.value|stringformat:"s" == choice.pk|stringformat:"s" %}selected{% endif %}>{{ choice.label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <button type="button" id="new-measurement-btn" class="btn btn-filled-accent font-sans text-13" style="height: 38px; opacity: 0.5; pointer-events: none;" disabled onclick="openMeasurementModal()">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                        New
+                    </button>
+                </div>
+                
+                <div id="inline-measurement-view" style="display: none; margin-top: 16px; padding: 16px; background: rgba(192, 98, 47, 0.03); border: 1px solid var(--border); border-radius: 8px;">
+                    <div id="inline-measurement-loading" style="display: none; text-align: center; color: var(--muted-text); font-size: 13px;">Loading...</div>
+                    <div id="inline-measurement-content" style="display: none;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--border);">
+                            <span id="inline-profile-label" class="font-600 text-14 text-accent"></span>
+                            <span id="inline-profile-date" class="text-12 text-muted"></span>
+                        </div>
+                        <div id="inline-measurement-grid" class="measurement-grid" style="grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px;"></div>
+                    </div>
+                </div>
+                
+                <div style="margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border);">
+                    <!-- Sample Garment -->
+                    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
+                        <span class="form-label" style="margin: 0; font-size: 13px;">Sample Garment</span>
+                        <div class="form-group-inline" style="margin: 0;">
+                            {{ form.is_sample_given }}
+                            <label for="id_is_sample_given" class="form-label-inline font-500 text-13">Customer provided sample</label>
+                        </div>
+                    </div>
+                    
+                    <div id="sample-image-section" style="display: none; margin-top: 16px;">
+                        <div style="display: flex; gap: 16px; align-items: stretch; max-width: 400px;">
+                            <div class="image-upload-box" style="flex: 1; padding: 16px; min-height: 80px;">
+                                <svg class="image-upload-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                                <div class="image-upload-text">Upload Sample</div>
+                                {{ form.sample_image }}
+                            </div>
+                            {% if object.sample_image %}
+                            <div class="existing-file-preview" style="margin: 0; background: transparent; border: none; padding: 0;">
+                                <div class="existing-image-wrapper">
+                                    <input type="checkbox" name="sample_image-clear" id="custom_sample_image_clear" class="remove-checkbox">
+                                    <img src="{{ object.sample_image.url }}" alt="Sample" style="height: 100%; min-height: 80px; width: 80px;">
+                                    <label for="custom_sample_image_clear" class="remove-badge" title="Remove">
+                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                                    </label>
+                                </div>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        
+            <div class="wizard-navigation">
+                <button type="button" class="btn btn-outline-accent" onclick="window.location.href='{% url 'order:detail' order.pk %}'">Cancel</button>
+                <button type="button" class="btn btn-filled-accent" onclick="nextStep(1)">Next Step &rarr;</button>
+            </div>
+        </div>
+        
+        <!-- ═══ WIZARD STEP 2 ═══ -->
+        <div class="wizard-step-content" id="step-2">
+        <!-- ═══ GROUP 2 — SCHEDULE ═══ -->
+        <div class="form-card">
+            <div class="form-card-header">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                <span class="form-card-title">Schedule</span>
+            </div>
+            <div class="form-card-body">
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px;">
+                    <div class="form-group" style="margin: 0;">
+                        <label for="id_delivery_date" class="form-label">Delivery Date</label>
+                        {{ form.delivery_date }}
+                    </div>
+                    <div class="form-group" style="margin: 0;">
+                        <label for="id_trial_date" class="form-label">Trial Date</label>
+                        {{ form.trial_date }}
+                    </div>
+                    <div class="form-group" style="margin: 0;">
+                        <label for="id_function_date" class="form-label">Function Date</label>
+                        {{ form.function_date }}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        
+            <div class="wizard-navigation">
+                <button type="button" class="btn btn-outline-accent" onclick="prevStep(2)">&larr; Previous</button>
+                <button type="button" class="btn btn-filled-accent" onclick="nextStep(2)">Next Step &rarr;</button>
+            </div>
+        </div>
+        
+        <!-- ═══ WIZARD STEP 3 ═══ -->
+        <div class="wizard-step-content" id="step-3">
+        <!-- ═══ GROUP 3 — PRICING & ADD-ONS ═══ -->
+        <div class="form-card">
+            <div class="form-card-header">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+                <span class="form-card-title">Pricing</span>
+            </div>
+            <div class="form-card-body">
+                <div style="display: flex; gap: 24px; align-items: flex-end; flex-wrap: wrap;">
+                    <div class="form-group" style="margin: 0; width: 160px;">
+                        <label for="id_price" class="form-label">Base Price (₹)</label>
+                        {{ form.price }}
+                    </div>
+                    <div class="form-group" style="margin: 0; width: 160px;">
+                        <label for="id_urgency_surcharge" class="form-label">Urgency Surcharge (₹)</label>
+                        {{ form.urgency_surcharge }}
+                    </div>
+                    <div class="form-group" style="margin: 0;">
+                        <div class="form-group-inline" style="margin: 0; padding: 0 16px; height: 38px; background: rgba(198, 40, 40, 0.04); border: 1px solid rgba(198, 40, 40, 0.1); border-radius: var(--radius-sm); display: flex; align-items: center; justify-content: center; cursor: pointer;">
+                            {{ form.is_urgent }}
+                            <label for="id_is_urgent" class="form-label-inline" style="font-weight: 600; color: #C62828; margin: 0; font-size: 13px; cursor: pointer;">Mark as Urgent</label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Add-ons -->
+                <div style="margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border);">
+                    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
+                        <span class="form-label" style="margin: 0; font-size: 13px;">Price Add-Ons <span class="text-muted font-400">(Lining, Piping, etc.)</span></span>
+                        <button type="button" class="btn btn-outline-accent font-sans font-500 text-12 flex items-center gap-4" onclick="addAddonRow()" style="padding: 3px 10px; height: auto;">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                            Add
+                        </button>
+                    </div>
+                    <div id="addon-rows">
+                        {% if object.add_ons.all %}
+                            {% for addon in object.add_ons.all %}
+                            <div class="addon-row">
+                                <input type="text" name="addon_name_init_{{ forloop.counter }}" class="form-input" placeholder="e.g. Lining" value="{{ addon.name }}">
+                                <input type="number" step="0.01" name="addon_amount_init_{{ forloop.counter }}" class="form-input" placeholder="₹0.00" value="{{ addon.amount }}">
+                                <input type="text" name="addon_notes_init_{{ forloop.counter }}" class="form-input" placeholder="Notes (optional)" value="{{ addon.notes }}">
+                                <button type="button" class="addon-remove" onclick="this.parentElement.remove()">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                                </button>
+                            </div>
+                            {% endfor %}
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        
+            <div class="wizard-navigation">
+                <button type="button" class="btn btn-outline-accent" onclick="prevStep(3)">&larr; Previous</button>
+                <button type="button" class="btn btn-filled-accent" onclick="nextStep(3)">Next Step &rarr;</button>
+            </div>
+        </div>
+        
+        <!-- ═══ WIZARD STEP 4 ═══ -->
+        <div class="wizard-step-content" id="step-4">
+
+        <!-- ═══ GROUP 4A — DESIGN WORK ═══ -->
+        <div class="form-card">
+            <div class="form-card-header">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"></path><path d="M2 17l10 5 10-5"></path><path d="M2 12l10 5 10-5"></path></svg>
+                <span class="form-card-title">Design Work (Maggam / Machine)</span>
+                <div class="form-group-inline" style="margin: 0; margin-left: auto;">
+                    {{ form.has_design_work }}
+                    <label for="id_has_design_work" class="form-label-inline font-500 text-13">Enable Design Work</label>
+                </div>
+            </div>
+            <div class="form-card-body">
+                <div class="blouse-section" id="blouse-section">
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 24px; align-items: start;">
+                        <div class="form-group" style="margin: 0;">
+                            <label for="id_design_work_type" class="form-label">Work Type *</label>
+                            {{ form.design_work_type }}
+                        </div>
+                        <div class="form-group" style="margin: 0;">
+                            <label for="id_design_amount" class="form-label">Design Amount (₹)</label>
+                            {{ form.design_amount }}
+                        </div>
+                        <div class="form-group" style="margin: 0;">
+                            <label for="id_design_image" class="form-label text-12">Design Image *</label>
+                            <div style="display: flex; gap: 16px; align-items: stretch;">
+                                <div class="image-upload-box" style="flex: 1; padding: 16px; min-height: 80px;">
+                                    <svg class="image-upload-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                                    <div class="image-upload-text">Upload Design Image</div>
+                                    {{ form.design_image }}
+                                </div>
+                                {% if object.design_work.design_image %}
+                                <div class="existing-file-preview" style="margin: 0; background: transparent; border: none; padding: 0;">
+                                    <div class="existing-image-wrapper">
+                                        <img src="{{ object.design_work.design_image.url }}" alt="Design Work" style="height: 100%; min-height: 80px; width: 80px;">
+                                    </div>
+                                </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="blouse-section-empty" id="blouse-section-empty" style="display: none; text-align: center; padding: 12px; color: var(--muted-text); font-size: 13px;">
+                    Enable the toggle above to add design work details.
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══ GROUP 4B — DESIGN & IMAGES ═══ -->
+        <div class="form-card">
+            <div class="form-card-header">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
+                <span class="form-card-title">Materials, Notes & Images</span>
+            </div>
+            <div class="form-card-body" style="padding: 24px; display: flex; flex-direction: column; gap: 24px;">
+                
+                <!-- ROW 1: Voice Note & Cloth Material -->
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px; align-items: start;">
+                    <!-- Voice Note -->
+                    <div class="form-group" style="margin: 0;">
+                        <label for="id_voice_note" class="form-label text-12 flex items-center gap-6">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg>
+                            Voice Note
+                        </label>
+                        <div class="image-upload-box" style="min-height: 80px; padding: 16px;">
+                            <svg class="image-upload-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg>
+                            <div class="image-upload-text">Upload Audio</div>
+                            {{ form.voice_note }}
+                        </div>
+                        {% if object.voice_note %}
+                        <div class="existing-file-preview">
+                            <div class="existing-image-wrapper" style="width: 100%; display: flex; align-items: center;">
+                                <input type="checkbox" name="voice_note-clear" id="custom_voice_note_clear" class="remove-checkbox">
+                                <audio controls src="{{ object.voice_note.url }}" style="flex: 1; max-width: 100%;"></audio>
+                                <label for="custom_voice_note_clear" class="remove-badge" title="Remove" style="position: relative; top: 0; right: 0; margin-left: 12px; transform: scale(1); opacity: 1;">
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                                </label>
+                            </div>
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Cloth Material -->
+                    <div class="form-group" style="margin: 0;">
+                        <label class="form-label text-12">Cloth Material</label>
+                        <div style="display: flex; flex-direction: column; gap: 16px;">
+                            <div class="image-upload-box" style="padding: 16px; min-height: 80px;">
+                                <svg class="image-upload-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                                <div class="image-upload-text">Upload Cloth</div>
+                                {{ form.cloth_image }}
+                            </div>
+                            {% if object.cloth_image %}
+                            <div class="existing-file-preview" style="background: transparent; border: none; padding: 0;">
+                                <div class="existing-image-wrapper" style="width: 100%;">
+                                    <input type="checkbox" name="cloth_image-clear" id="custom_cloth_image_clear" class="remove-checkbox">
+                                    <img src="{{ object.cloth_image.url }}" alt="Cloth Image" style="width: 100%; height: auto; max-height: 200px; object-fit: cover; border-radius: 8px;">
+                                    <label for="custom_cloth_image_clear" class="remove-badge" title="Remove">
+                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                                    </label>
+                                </div>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ROW 2: Reference Images -->
+                <div style="display: grid; grid-template-columns: 1fr; gap: 24px; align-items: start;">
+                    <div class="form-group" style="margin: 0;">
+                        <label class="form-label text-12">Design References</label>
+                        <div style="display: flex; flex-direction: column; gap: 16px;">
+                            <div class="image-upload-box" style="padding: 16px; min-height: 120px;">
+                                <svg class="image-upload-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
+                                <div class="image-upload-text">Upload References</div>
+                                <div class="image-upload-hint">Multiple allowed</div>
+                                <input type="file" name="design_images" multiple accept="image/*" class="form-input" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; z-index: 10;">
+                            </div>
+                            {% if object.design_images.all %}
+                            <div class="existing-file-preview" style="background: transparent; border: none; padding: 0; justify-content: flex-start;">
+                                {% for img in object.design_images.all %}
+                                <div class="existing-image-wrapper">
+                                    <input type="checkbox" name="delete_design_image_{{ img.pk }}" id="del_design_{{ img.pk }}" class="remove-checkbox">
+                                    <img src="{{ img.image.url }}" alt="Ref" style="height: 100px; width: 100px; object-fit: cover; border-radius: 8px;">
+                                    <label for="del_design_{{ img.pk }}" class="remove-badge" title="Remove">
+                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                                    </label>
+                                </div>
+                                {% endfor %}
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ROW 3: Tailoring Note & Design Note -->
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px; align-items: start;">
+                    <div class="form-group" style="margin: 0;">
+                        <label for="id_style_notes" class="form-label text-12">Design / Style Notes</label>
+                        {{ form.style_notes }}
+                    </div>
+                    <div class="form-group" style="margin: 0;">
+                        <label for="id_special_notes" class="form-label text-12">Tailor Instructions</label>
+                        {{ form.special_notes }}
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        
+            <div class="wizard-navigation">
+                <button type="button" class="btn btn-outline-accent" onclick="prevStep(4)">&larr; Previous</button>
+                <button type="button" class="btn btn-filled-accent" onclick="nextStep(4)">Review Summary &rarr;</button>
+            </div>
+        </div>
+        
+        <!-- ═══ WIZARD STEP 5: REVIEW ═══ -->
+        <div class="wizard-step-content" id="step-5">
+            <div class="form-card">
+                <div class="form-card-header">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                    <span class="form-card-title">Review & Submit</span>
+                </div>
+                <div class="form-card-body" id="inline-preview-body" style="background: #FAFAFA;">
+                    <!-- Preview content populated via JS -->
+                </div>
+            </div>
+            
+            <div class="wizard-navigation" style="margin-top: 0;">
+                <button type="button" class="btn btn-outline-accent" onclick="prevStep(5)">&larr; Previous</button>
+                <button type="submit" class="btn btn-filled-accent flex items-center gap-8">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                    Confirm & Save Order Item
+                </button>
+            </div>
+        </div>
+</form>
+</div>
+
+
+
+
+<!-- Measurement Modal -->
+<div class="modal-backdrop" id="measurement-modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3 class="modal-title flex items-center gap-8">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
+                New Measurement Profile
+            </h3>
+            <button class="modal-close" onclick="closeMeasurementModal()">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+            </button>
+        </div>
+        <div class="modal-body" id="measurement-body">
+            <!-- View Mode -->
+            <div id="view-mode" style="display: none;">
+                <div id="view-profile-header" style="margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--border);">
+                    <div class="flex items-center justify-between">
+                        <span id="view-profile-label" class="font-500 text-16"></span>
+                        <span id="view-profile-date" class="text-12 text-muted"></span>
+                    </div>
+                    <span id="view-profile-garment" class="text-13 text-muted"></span>
+                </div>
+                <div class="measurement-grid" id="view-grid" style="grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));"></div>
+            </div>
+            <div id="view-loading" style="display: none; text-align: center; padding: 24px; color: var(--muted-text);">Loading...</div>
+
+            <!-- Create Mode -->
+            <div id="create-mode">
+                <div class="measurement-empty" id="measurement-placeholder">
+                    Select a <strong>Garment Type</strong> on the form to load measurement fields.
+                </div>
+                <div class="measurement-loading" id="measurement-loading" style="display: none;">Loading...</div>
+                <div id="measurement-fields" style="display: none;">
+                    <div class="measurement-grid" id="measurement-grid"></div>
+                </div>
+            </div>
+        </div>
+        <div class="modal-footer" id="measurement-footer" style="display: none;">
+            <button type="button" class="btn btn-outline-accent font-sans font-500 text-14" onclick="closeMeasurementModal()">Cancel</button>
+            <button type="button" id="save-measurements-btn" class="btn btn-filled-accent font-sans font-500 text-14 flex items-center gap-6" onclick="saveMeasurements()">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                Save Measurements
+            </button>
+        </div>
+        <div class="modal-footer" id="view-footer" style="display: none;">
+            <button type="button" class="btn btn-outline-accent font-sans font-500 text-14" onclick="closeMeasurementModal()">Close</button>
+        </div>
+    </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+<script>
+    flatpickr('input[type="date"]', {
+        dateFormat: "Y-m-d",
+        allowInput: true
+    });
+
+    const CUSTOMER_PK = {{ order.customer.pk }};
+    const CSRF = document.querySelector('[name=csrfmiddlewaretoken]').value;
+
+    // ── Toast ──
+    function showToast(msg, type) {
+        const t = document.getElementById('toast');
+        t.textContent = msg;
+        t.className = 'toast ' + (type || '');
+        t.classList.add('show');
+        setTimeout(() => t.classList.remove('show'), 3000);
+    }
+
+    // ── Collapsible Sections ──
+    function toggleSection(name) {
+        const body = document.getElementById(name + '-body');
+        const chevron = document.querySelector(`.section-chevron[data-section="${name}"]`);
+        const toggle = chevron.closest('.collapsible-toggle');
+        body.classList.toggle('show');
+        toggle.classList.toggle('open');
+        chevron.style.transform = body.classList.contains('show') ? 'rotate(180deg)' : '';
+    }
+
+    // ── Sample Image Toggle ──
+    const sampleCheckbox = document.getElementById('id_is_sample_given');
+    const sampleSection = document.getElementById('sample-image-section');
+
+    function updateSampleSection() {
+        sampleSection.style.display = sampleCheckbox.checked ? 'block' : 'none';
+    }
+    if (sampleCheckbox && sampleSection) {
+        sampleCheckbox.addEventListener('change', updateSampleSection);
+        updateSampleSection();
+    }
+
+    // ── Design Work Toggle ──
+    const blouseCheckbox = document.getElementById('id_has_design_work');
+    const blouseSection = document.getElementById('blouse-section');
+    const blouseEmptySection = document.getElementById('blouse-section-empty');
+    const workTypeSelect = document.getElementById('id_design_work_type');
+    const blouseImageInput = document.getElementById('id_design_image');
+
+    function updateBlouseSection() {
+        if(blouseSection && blouseCheckbox) {
+            const isChecked = blouseCheckbox.checked;
+            blouseSection.style.display = isChecked ? 'block' : 'none';
+            if (blouseEmptySection) {
+                blouseEmptySection.style.display = isChecked ? 'none' : 'block';
+            }
+            if (workTypeSelect) workTypeSelect.required = isChecked;
+        }
+    }
+    if (blouseCheckbox) {
+        blouseCheckbox.addEventListener('change', updateBlouseSection);
+        updateBlouseSection();  // init on load
+    }
+
+    // ── Measurement Garment Filter ──
+    const garmentSelect = document.getElementById('id_garment_type');
+    const measurementSelect = document.getElementById('id_base_measurement');
+
+    function filterMeasurements() {
+        if (!garmentSelect || !measurementSelect) return;
+        const selectedGarment = garmentSelect.value;
+        const options = measurementSelect.options;
+        const profileGroup = document.getElementById('measurement-profile-group');
+        const newBtn = document.getElementById('new-measurement-btn');
+        const inlineView = document.getElementById('inline-measurement-view');
+        
+        if (!selectedGarment) {
+            if (profileGroup) { profileGroup.style.opacity = '0.5'; profileGroup.style.pointerEvents = 'none'; }
+            if (newBtn) { newBtn.disabled = true; newBtn.style.opacity = '0.5'; newBtn.style.pointerEvents = 'none'; }
+            measurementSelect.disabled = true;
+            measurementSelect.value = "";
+            if (inlineView) inlineView.style.display = 'none';
+            return;
+        } else {
+            if (profileGroup) { profileGroup.style.opacity = '1'; profileGroup.style.pointerEvents = 'auto'; }
+            if (newBtn) { newBtn.disabled = false; newBtn.style.opacity = '1'; newBtn.style.pointerEvents = 'auto'; }
+            measurementSelect.disabled = false;
+        }
+
+        let currentValid = false;
+
+        for (let i = 0; i < options.length; i++) {
+            const opt = options[i];
+            const garmentAttr = opt.getAttribute('data-garment');
+            
+            if (opt.value === "") {
+                opt.style.display = '';
+                opt.hidden = false;
+                opt.disabled = false;
+                continue;
+            }
+
+            if (garmentAttr === selectedGarment) {
+                opt.style.display = '';
+                opt.hidden = false;
+                opt.disabled = false;
+                if (opt.selected) currentValid = true;
+            } else {
+                opt.style.display = 'none';
+                opt.hidden = true;
+                opt.disabled = true;
+                if (opt.selected) opt.selected = false;
+            }
+        }
+        
+        if (!currentValid && measurementSelect.selectedIndex > 0) {
+            measurementSelect.value = "";
+            if (inlineView) inlineView.style.display = 'none';
+        }
+        
+        loadInlineProfile();
+    }
+
+    if (garmentSelect) {
+        garmentSelect.addEventListener('change', filterMeasurements);
+        // Delay slightly on load to ensure value is populated
+        setTimeout(filterMeasurements, 100);
+    }
+
+    // ── Add-on Rows ──
+    let addonIndex = 0;
+    function addAddonRow(name, amount, notes) {
+        const container = document.getElementById('addon-rows');
+        const row = document.createElement('div');
+        row.className = 'addon-row';
+        row.innerHTML = `
+            <input type="text" name="addon_name_${addonIndex}" class="form-input" placeholder="e.g. Lining" value="${name || ''}">
+            <input type="number" step="0.01" name="addon_amount_${addonIndex}" class="form-input" placeholder="₹0.00" value="${amount || ''}">
+            <input type="text" name="addon_notes_${addonIndex}" class="form-input" placeholder="Notes (optional)" value="${notes || ''}">
+            <button type="button" class="addon-remove" onclick="this.parentElement.remove()">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+            </button>
+        `;
+        container.appendChild(row);
+        addonIndex++;
+    }
+
+    // ── Measurement Modal ──
+    if (garmentSelect) {
+        garmentSelect.addEventListener('change', loadMeasurementFields);
+    }
+
+    function openMeasurementModal() {
+        const modal = document.getElementById('measurement-modal');
+        // Show create mode, hide view mode
+        document.getElementById('create-mode').style.display = 'block';
+        document.getElementById('view-mode').style.display = 'none';
+        document.getElementById('view-loading').style.display = 'none';
+        document.getElementById('view-footer').style.display = 'none';
+        document.querySelector('.modal-title').innerHTML = `
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
+            New Measurement Profile
+        `;
+        modal.classList.add('show');
+        if (garmentSelect.value) {
+            loadMeasurementFields();
+        }
+    }
+
+    function closeMeasurementModal() {
+        const modal = document.getElementById('measurement-modal');
+        modal.classList.remove('show');
+    }
+
+    // ── Inline Profile View ──
+    async function loadInlineProfile() {
+        const profileSelect = document.getElementById('id_base_measurement');
+        const inlineView = document.getElementById('inline-measurement-view');
+        const inlineLoading = document.getElementById('inline-measurement-loading');
+        const inlineContent = document.getElementById('inline-measurement-content');
+        
+        if (!profileSelect || !inlineView) return;
+        
+        const profilePk = profileSelect.value;
+        if (!profilePk) {
+            inlineView.style.display = 'none';
+            return;
+        }
+
+        inlineView.style.display = 'block';
+        inlineLoading.style.display = 'block';
+        inlineContent.style.display = 'none';
+
+        try {
+            const res = await fetch(`/measurements/api/profile/${profilePk}/`, {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+            });
+            const data = await res.json();
+
+            if (data.ok) {
+                document.getElementById('inline-profile-label').textContent = data.profile_label;
+                document.getElementById('inline-profile-date').textContent = data.created_at;
+
+                const grid = document.getElementById('inline-measurement-grid');
+                grid.innerHTML = '';
+
+                if (data.fields.length > 0) {
+                    data.fields.forEach(f => {
+                        const div = document.createElement('div');
+                        div.className = 'mfield-group';
+                        div.style.background = '#fff';
+                        div.style.padding = '8px 12px';
+                        div.style.borderRadius = '6px';
+                        div.style.border = '1px solid var(--border)';
+                        div.innerHTML = `
+                            <span class="mfield-label" style="font-size: 11px; color: var(--muted-text);">${f.display_label}</span>
+                            <span style="font-size: 15px; font-weight: 600; color: #111;">${f.value}<span style="font-size: 11px; font-weight: 400; color: var(--muted-text);"> in</span></span>
+                        `;
+                        grid.appendChild(div);
+                    });
+                } else {
+                    grid.innerHTML = '<p class="text-muted text-13" style="grid-column: 1/-1; margin:0;">No measurement values saved.</p>';
+                }
+
+                inlineLoading.style.display = 'none';
+                inlineContent.style.display = 'block';
+            } else {
+                inlineView.style.display = 'none';
+                showToast('Failed to load profile details', 'error');
+            }
+        } catch (e) {
+            inlineView.style.display = 'none';
+            showToast('Failed to load profile details', 'error');
+        }
+    }
+
+    // Close on backdrop click
+    document.getElementById('measurement-modal').addEventListener('click', function(e) {
+        if (e.target === this) closeMeasurementModal();
+    });
+
+    async function loadMeasurementFields() {
+        const garmentPk = garmentSelect.value;
+        const placeholder = document.getElementById('measurement-placeholder');
+        const loading = document.getElementById('measurement-loading');
+        const fields = document.getElementById('measurement-fields');
+        const grid = document.getElementById('measurement-grid');
+        const footer = document.getElementById('measurement-footer');
+
+        if (!garmentPk) {
+            placeholder.style.display = 'block';
+            loading.style.display = 'none';
+            fields.style.display = 'none';
+            footer.style.display = 'none';
+            return;
+        }
+
+        placeholder.style.display = 'none';
+        loading.style.display = 'block';
+        fields.style.display = 'none';
+        footer.style.display = 'none';
+
+        try {
+            const res = await fetch(`/measurements/api/fields/${garmentPk}/`, {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+            });
+            const data = await res.json();
+
+            if (data.ok && data.fields.length > 0) {
+                grid.innerHTML = '';
+                data.fields.forEach(f => {
+                    const thumbHtml = f.image_url ? `<img src="${f.image_url}" class="mfield-thumb" alt="">` : '';
+                    const hintHtml = f.description ? `<span class="mfield-hint">${f.description}</span>` : '';
+                    const div = document.createElement('div');
+                    div.className = 'mfield-group';
+                    div.innerHTML = `
+                        <label class="mfield-label">${thumbHtml}${f.display_label}</label>
+                        <input type="number" step="0.01" placeholder="inches" class="mfield-input"
+                               name="field_${f.field_pk}" data-field-pk="${f.field_pk}">
+                        ${hintHtml}
+                    `;
+                    grid.appendChild(div);
+                });
+
+                loading.style.display = 'none';
+                fields.style.display = 'block';
+                footer.style.display = 'flex';
+                
+                // Reset button state
+                const btn = document.getElementById('save-measurements-btn');
+                btn.textContent = 'Save Measurements';
+                btn.style.background = '';
+                btn.style.borderColor = '';
+                btn.style.opacity = '1';
+                btn.style.pointerEvents = 'auto';
+            } else {
+                loading.style.display = 'none';
+                placeholder.style.display = 'block';
+                placeholder.innerHTML = `No fields linked to <strong>${data.garment_name || 'this garment'}</strong>. <a href="/garments/${garmentPk}/" target="_blank">Configure →</a>`;
+                fields.style.display = 'none';
+                footer.style.display = 'none';
+            }
+        } catch (e) {
+            loading.style.display = 'none';
+            placeholder.style.display = 'block';
+            placeholder.textContent = 'Failed to load fields.';
+            showToast('Failed to load fields', 'error');
+        }
+    }
+
+    // ── Save Measurements (AJAX) ──
+    async function saveMeasurements() {
+        const garmentPk = garmentSelect.value;
+        if (!garmentPk) return showToast('Select a garment type first', 'error');
+
+        const btn = document.getElementById('save-measurements-btn');
+        btn.style.opacity = '0.6';
+        btn.style.pointerEvents = 'none';
+
+        const formData = new FormData();
+        formData.append('csrfmiddlewaretoken', CSRF);
+
+        const inputs = document.querySelectorAll('#measurement-grid .mfield-input');
+        let count = 0;
+        inputs.forEach(input => {
+            if (input.value.trim()) { formData.append(input.name, input.value.trim()); count++; }
+        });
+
+        if (count === 0) {
+            btn.style.opacity = '1'; btn.style.pointerEvents = 'auto';
+            return showToast('Enter at least one value', 'error');
+        }
+
+        try {
+            const res = await fetch(`/measurements/api/save/${CUSTOMER_PK}/${garmentPk}/`, {
+                method: 'POST',
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                body: formData,
+            });
+            const data = await res.json();
+
+            if (data.ok) {
+                showToast(`Saved ${data.values_saved} measurements → "${data.profile_label}"`, 'success');
+
+                const profileSelect = document.getElementById('id_base_measurement');
+                if (profileSelect) {
+                    const opt = new Option(data.profile_label, data.profile_pk, true, true);
+                    opt.setAttribute('data-garment', garmentPk);
+                    profileSelect.appendChild(opt);
+                }
+
+                btn.innerHTML = '✓ Saved';
+                btn.style.background = '#2E7D32';
+                btn.style.borderColor = '#2E7D32';
+                btn.style.pointerEvents = 'none';
+                
+                setTimeout(() => {
+                    closeMeasurementModal();
+                }, 800);
+            } else {
+                showToast(data.error || 'Failed', 'error');
+                btn.style.opacity = '1'; btn.style.pointerEvents = 'auto';
+            }
+        } catch (e) {
+            showToast('Failed to save measurements', 'error');
+            btn.style.opacity = '1'; btn.style.pointerEvents = 'auto';
+        }
+    }
+
+    // ── Wizard Logic ──
+    let currentStep = 1;
+    const totalSteps = 5;
+
+    function updateWizardUI() {
+        // Update Step Contents
+        for (let i = 1; i <= totalSteps; i++) {
+            const stepEl = document.getElementById('step-' + i);
+            if (stepEl) {
+                if (i === currentStep) {
+                    stepEl.classList.add('active');
+                } else {
+                    stepEl.classList.remove('active');
+                }
+            }
+        }
+
+        // Update Progress Indicators
+        for (let i = 1; i <= totalSteps; i++) {
+            const circle = document.getElementById('circle-' + i);
+            const label = document.getElementById('label-' + i);
+            
+            if (i < currentStep) {
+                circle.className = 'step-circle completed';
+                circle.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+                label.className = 'step-label active';
+            } else if (i === currentStep) {
+                circle.className = 'step-circle active';
+                circle.innerHTML = i;
+                label.className = 'step-label active';
+            } else {
+                circle.className = 'step-circle';
+                circle.innerHTML = i;
+                label.className = 'step-label';
+            }
+        }
+
+        // Update Progress Bar Line
+        const progressPercentage = ((currentStep - 1) / (totalSteps - 1)) * 100;
+        document.getElementById('wizard-progress-bar').style.width = progressPercentage + '%';
+        
+        // If it's step 5, render the inline preview
+        if (currentStep === 5) {
+            renderInlinePreview();
+        }
+        
+        // Scroll to top
+        window.scrollTo({top: 0, behavior: 'smooth'});
+    }
+
+    function nextStep(step) {
+        // Step-level validation
+        if (step === 1) {
+            const garment = document.getElementById('id_garment_type').value;
+            if (!garment) {
+                return showToast('Please select a Garment Type', 'error');
+            }
+        }
+        if (step === 2) {
+            const delivery = document.getElementById('id_delivery_date').value;
+            if (!delivery) {
+                return showToast('Please set a Delivery Date', 'error');
+            }
+        }
+        if (step === 3) {
+            const price = parseFloat(document.getElementById('id_price').value) || 0;
+            if (price <= 0) {
+                return showToast('Please enter a Base Price', 'error');
+            }
+        }
+        if (step === 4) {
+            const hasDesign = document.getElementById('id_has_design_work');
+            if (hasDesign && hasDesign.checked) {
+                const workType = document.getElementById('id_design_work_type').value;
+                if (!workType) {
+                    return showToast('Please select a Design Work Type', 'error');
+                }
+            }
+        }
+        
+        if (currentStep < totalSteps) {
+            currentStep++;
+            updateWizardUI();
+        }
+    }
+
+    function prevStep(step) {
+        if (currentStep > 1) {
+            currentStep--;
+            updateWizardUI();
+        }
+    }
+
+    function goToStep(step) {
+        // Can optionally prevent skipping forward if validation fails
+        if (step > currentStep) {
+            // Check step 1 validation if moving past it
+            if (currentStep === 1 && step > 1) {
+                const garment = document.getElementById('id_garment_type').value;
+                if (!garment) {
+                    return showToast('Please select a Garment Type before proceeding', 'error');
+                }
+            }
+        }
+        currentStep = step;
+        updateWizardUI();
+    }
+
+    // ── Inline Preview Logic ──
+    function renderInlinePreview() {
+        const garment = getSelectText('id_garment_type');
+        const profile = getSelectText('id_base_measurement');
+        const delivery = getInputVal('id_delivery_date');
+        const trial = getInputVal('id_trial_date');
+        const func = getInputVal('id_function_date');
+        const sampleGiven = getCheckVal('id_is_sample_given');
+        const price = getInputVal('id_price');
+        const surcharge = getInputVal('id_urgency_surcharge');
+        const urgent = getCheckVal('id_is_urgent');
+        const blouse = getCheckVal('id_has_design_work');
+        const designAmount = blouse ? (parseFloat(getInputVal('id_design_amount')) || 0) : 0;
+        const workType = getSelectText('id_design_work_type');
+        const specialNotes = getInputVal('id_special_notes');
+        const styleNotes = getInputVal('id_style_notes');
+
+        // Collect add-ons
+        const addonRows = document.querySelectorAll('#addon-rows .addon-row');
+        let addonsHtml = '';
+        let addonTotal = 0;
+        addonRows.forEach(row => {
+            const inputs = row.querySelectorAll('input');
+            const name = inputs[0]?.value.trim();
+            const amount = parseFloat(inputs[1]?.value) || 0;
+            if (name && amount > 0) {
+                addonsHtml += `<div class="preview-addon-row"><span class="preview-addon-name">${name}</span><span class="preview-addon-amount">₹${amount.toFixed(2)}</span></div>`;
+                addonTotal += amount;
+            }
+        });
+
+        // Calculate total
+        const basePrice = parseFloat(price) || 0;
+        const urgSurcharge = urgent ? (parseFloat(surcharge) || 0) : 0;
+        const totalPrice = basePrice + addonTotal + urgSurcharge + designAmount;
+
+        // Build preview HTML
+        let html = '';
+
+        // Garment & Assignment
+        html += `<div class="preview-section" style="background: white; padding: 16px; border-radius: 8px; border: 1px solid var(--border);">
+            <div class="preview-section-title">Garment & Measurement</div>
+            <div class="preview-grid">
+                ${pv('Garment Type', garment)}
+                ${pv('Measurement Profile', profile)}
+                ${pvBadge('Sample Given', sampleGiven, 'Yes — Sample Provided', 'No')}
+            </div>
+        </div>`;
+
+        // Dates
+        html += `<div class="preview-section" style="background: white; padding: 16px; border-radius: 8px; border: 1px solid var(--border); margin-top: 16px;">
+            <div class="preview-section-title">Schedule</div>
+            <div class="preview-grid">
+                ${pv('Delivery Date', delivery)}
+                ${pv('Trial Date', trial)}
+                ${pv('Function Date', func)}
+                ${pvBadge('Urgent', urgent, 'Yes — Urgent', 'No')}
+            </div>
+        </div>`;
+
+        // Pricing
+        html += `<div class="preview-section" style="background: white; padding: 16px; border-radius: 8px; border: 1px solid var(--border); margin-top: 16px;">
+            <div class="preview-section-title">Pricing & Add-ons</div>
+            <div class="preview-grid">
+                ${pv('Base Price', basePrice > 0 ? '₹' + basePrice.toFixed(2) : '')}
+                ${pv('Urgency Surcharge', urgent && urgSurcharge > 0 ? '₹' + urgSurcharge.toFixed(2) : urgent ? 'Urgent (no surcharge)' : '')}
+                ${blouse && designAmount > 0 ? pv('Design Work', '₹' + designAmount.toFixed(2)) : ''}
+            </div>`;
+
+        if (addonsHtml) {
+            html += `<div style="margin-top: 12px;"><span class="preview-label">ADD-ONS</span>${addonsHtml}
+            <div class="preview-addon-row" style="background: rgba(192,98,47,0.06); font-weight: 600;"><span>Add-on Total</span><span class="preview-addon-amount">₹${addonTotal.toFixed(2)}</span></div></div>`;
+        }
+
+        html += `<div style="margin-top: 12px; padding: 12px 16px; background: rgba(192,98,47,0.06); border-radius: 8px; display: flex; justify-content: space-between; align-items: center;">
+            <span style="font-size: 14px; font-weight: 600; color: var(--accent);">TOTAL</span>
+            <span style="font-size: 22px; font-weight: 700; color: #111;">₹${totalPrice.toFixed(2)}</span>
+        </div></div>`;
+
+        // Design Work
+        if (blouse) {
+            html += `<div class="preview-section" style="background: white; padding: 16px; border-radius: 8px; border: 1px solid var(--border); margin-top: 16px;">
+                <div class="preview-section-title">Design Work</div>
+                <div class="preview-grid">
+                    ${pv('Work Type', workType)}
+                </div>
+            </div>`;
+        }
+
+        // Notes
+        if (specialNotes || styleNotes) {
+            html += `<div class="preview-section" style="background: white; padding: 16px; border-radius: 8px; border: 1px solid var(--border); margin-top: 16px;">
+                <div class="preview-section-title">Notes</div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">`;
+            if (specialNotes) html += `<div><span class="preview-label">Tailor Instructions</span><div class="preview-notes">${specialNotes}</div></div>`;
+            if (styleNotes) html += `<div><span class="preview-label">Design / Style Notes</span><div class="preview-notes">${styleNotes}</div></div>`;
+            html += `</div></div>`;
+        }
+
+        document.getElementById('inline-preview-body').innerHTML = html;
+    }
+
+    function getSelectText(id) {
+        const sel = document.getElementById(id);
+        if (!sel || sel.selectedIndex < 0) return '';
+        const text = sel.options[sel.selectedIndex].text;
+        return text.startsWith('---') ? '' : text;
+    }
+
+    function getInputVal(id) {
+        const el = document.getElementById(id);
+        return el ? el.value.trim() : '';
+    }
+
+    function getCheckVal(id) {
+        const el = document.getElementById(id);
+        return el ? el.checked : false;
+    }
+
+    function pv(label, value) {
+        const cls = value ? 'preview-value' : 'preview-value empty';
+        return `<div class="preview-field"><span class="preview-label">${label}</span><span class="${cls}">${value || 'Not set'}</span></div>`;
+    }
+
+    function pvBadge(label, checked, yesText, noText) {
+        const cls = checked ? 'yes' : 'no';
+        const text = checked ? (yesText || 'Yes') : (noText || 'No');
+        return `<div class="preview-field"><span class="preview-label">${label}</span><span class="preview-badge ${cls}">${text}</span></div>`;
+    }
+
+    
+
+    // ── Local Image Previews ──
+    function setupImagePreviews() {
+        const fileInputs = document.querySelectorAll('input[type="file"]');
+        
+        fileInputs.forEach(input => {
+            // Check if it's an image upload
+            if ((input.accept && input.accept.includes('image')) || 
+                ['sample_image', 'cloth_image', 'pattern_image', 'design_images'].some(name => input.name && input.name.includes(name))) {
+                
+                // Find or create preview container
+                let previewContainer = input.parentElement.querySelector('.image-preview-container');
+                if (!previewContainer) {
+                    previewContainer = document.createElement('div');
+                    previewContainer.className = 'image-preview-container';
+                    // Insert right after the input
+                    input.parentNode.insertBefore(previewContainer, input.nextSibling);
+                }
+
+                input.addEventListener('change', function() {
+                    previewContainer.innerHTML = ''; // Clear existing previews
+                    
+                    if (this.files && this.files.length > 0) {
+                        Array.from(this.files).forEach(file => {
+                            if (file.type.startsWith('image/')) {
+                                const reader = new FileReader();
+                                reader.onload = function(e) {
+                                    const img = document.createElement('img');
+                                    img.src = e.target.result;
+                                    img.className = 'local-preview-thumb';
+                                    img.title = file.name;
+                                    previewContainer.appendChild(img);
+                                }
+                                reader.readAsDataURL(file);
+                            }
+                        });
+                    }
+                });
+            }
+        });
+    }
+    setupImagePreviews();
+
+    // ── Unsaved Changes Warning ──
+    let formDirty = false;
+    const itemForm = document.getElementById('item-form');
+    if (itemForm) {
+        itemForm.addEventListener('input', () => { formDirty = true; });
+        itemForm.addEventListener('change', () => { formDirty = true; });
+        itemForm.addEventListener('submit', () => { formDirty = false; });
+    }
+    window.addEventListener('beforeunload', (e) => {
+        if (formDirty) {
+            e.preventDefault();
+            e.returnValue = '';
+        }
+    });
+
+    // ── Prevent Enter from submitting the form (submit only on step 5 via button) ──
+    const itemFormEl = document.getElementById('item-form');
+    if (itemFormEl) {
+        itemFormEl.addEventListener('keydown', (e) => {
+            if (e.key !== 'Enter') return;
+
+            const tag = e.target.tagName.toLowerCase();
+            const modalOpen = document.getElementById('measurement-modal').classList.contains('show');
+
+            // Allow Enter inside textareas (for newlines) and when modal is open
+            if (tag === 'textarea' || modalOpen) return;
+
+            // On the final review step, allow native submit only from the submit button itself
+            if (currentStep === totalSteps && tag === 'button' && e.target.type === 'submit') return;
+
+            // Prevent form submission for everything else
+            e.preventDefault();
+
+            // Advance to next step if not on the last step
+            if (currentStep < totalSteps) {
+                nextStep(currentStep);
+            }
+        });
+    }
+
+    // ── Escape to go back ──
+    document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        const modalOpen = document.getElementById('measurement-modal').classList.contains('show');
+        if (modalOpen) return;
+        if (currentStep > 1) {
+            e.preventDefault();
+            prevStep(currentStep);
+        }
+    });
+
+</script>
+{% endblock %}

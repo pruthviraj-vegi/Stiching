@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Garment ↔ Measurement Links - The Bespoke Tailor{% endblock %}
+
+{% block utility_bar %}
+<div class="utility-bar flex items-center justify-between">
+    <div class="search-wrapper">
+        <div class="search-icon-wrapper">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-muted">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+        </div>
+        <input type="text" placeholder="Search links..." class="search-input" />
+    </div>
+    <div class="breadcrumb text-14">
+        <a href="{% url 'base:home' %}">Home</a>
+        <span class="breadcrumb-slash text-muted">/</span>
+        <span class="active font-500">Measurement Links</span>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="page-container">
+    <div class="card-container padded">
+        <div class="page-header">
+            <h2 class="font-serif page-title">Garment ↔ Measurement Links</h2>
+            <div class="flex items-center gap-12">
+                <a href="{% url 'garment:link_create' %}" class="btn btn-filled-accent font-sans font-500 text-14 flex items-center gap-8" style="text-decoration: none;">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                    Link Field
+                </a>
+            </div>
+        </div>
+
+        {% if links %}
+        <table class="text-14">
+            <thead>
+                <tr>
+                    <th>Garment Type</th>
+                    <th>Measurement Field</th>
+                    <th>Order</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for link in links %}
+                <tr>
+                    <td>
+                        <span class="pill text-12 pill-amber">{{ link.garment_type.name }}</span>
+                    </td>
+                    <td class="font-500">{{ link.field.display_label }}</td>
+                    <td class="text-muted">{{ link.display_order }}</td>
+                    <td>
+                        <div class="flex gap-8">
+                            <a href="{% url 'garment:link_update' link.pk %}" class="icon-btn" title="Edit Link">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                            </a>
+                            <a href="{% url 'garment:link_delete' link.pk %}" class="icon-btn" title="Delete Link">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                            </a>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <div class="pagination text-13 text-muted">
+            <span class="pagination-link">Previous</span>
+            <span class="pagination-link active">1</span>
+            <span class="pagination-link">Next</span>
+        </div>
+        {% else %}
+        <div class="text-center mt-32 mb-32">
+            <p class="text-muted mb-20">No measurement links configured yet.</p>
+            <a href="{% url 'garment:link_create' %}" class="btn btn-filled-accent font-sans font-500 text-14" style="text-decoration: none;">Link Your First Field</a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

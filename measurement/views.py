@@ -1,0 +1,169 @@
+"""
+Views for the measurement app.
+Provides AJAX endpoints for dynamic measurement field loading, saving, and viewing.
+"""
+
+from decimal import Decimal, InvalidOperation
+
+from django.http import JsonResponse
+from django.views import View
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
+
+from base.decorators import RequiredPermissionMixin
+
+from garment.models import GarmentType, GarmentMeasurementField
+from .models import CustomerMeasurement, MeasurementValue
+
+
+class MeasurementFieldsForGarmentView(RequiredPermissionMixin, View):
+    """
+    AJAX: Return all measurement fields linked to a garment type.
+    GET /measurements/api/fields/<garment_type_pk>/
+    """
+
+    required_permission = "garment.view_garmentmeasurementfield"
+
+    def get(self, request, garment_type_pk):
+        garment = get_object_or_404(GarmentType, pk=garment_type_pk, is_deleted=False)
+
+        links = (
+            GarmentMeasurementField.objects
+            .filter(garment_type=garment, is_deleted=False)
+            .select_related("field")
+            .order_by("display_order")
+        )
+
+        fields = []
+        for link in links:
+            f = link.field
+            fields.append({
+                "field_pk": f.pk,
+                "name": f.name,
+                "display_label": f.display_label,
+                "description": f.description or "",
+                "image_url": f.image.url if f.image else "",
+                "display_order": link.display_order,
+            })
+
+        return JsonResponse({"ok": True, "garment_name": garment.name, "fields": fields})
+
+
+class SaveMeasurementsView(RequiredPermissionMixin, View):
+    """
+    AJAX: Save measurement values — creates a CustomerMeasurement profile
+    and MeasurementValue rows, then returns the profile PK.
+
+    POST /measurements/api/save/<customer_pk>/<garment_type_pk>/
+    Body: field_<pk>=value pairs
+    """
+
+    required_permission = "measurement.add_customermeasurement"
+
+    def post(self, request, customer_pk, garment_type_pk):
+        from customer.models import Customer
+
+        customer = get_object_or_404(Customer, pk=customer_pk, is_deleted=False)
+        garment = get_object_or_404(GarmentType, pk=garment_type_pk, is_deleted=False)
+
+        # Collect and validate field values from POST data (field_<pk> = value)
+        valid_values = {}
+        for key, val in request.POST.items():
+            if not key.startswith("field_"):
+                continue
+
+            raw = val.strip()
+            if not raw:
+                continue
+
+            try:
+                field_pk = int(key.replace("field_", ""))
+            except ValueError:
+                continue
+
+            # Validate that the value is a real positive number
+            try:
+                numeric = Decimal(raw)
+                if numeric <= 0:
+                    continue
+            except (InvalidOperation, ValueError):
+                continue
+
+            valid_values[field_pk] = numeric
+
+        # ── Reject if nothing valid ──
+        if not valid_values:
+            return JsonResponse(
+                {"ok": False, "error": "Please enter at least one measurement value (must be a positive number)."},
+                status=400,
+            )
+
+        # Create the measurement profile
+        year = timezone.now().year
+        label = f"{garment.name} — {year}"
+        profile = CustomerMeasurement.objects.create(
+            customer=customer,
+            garment_type=garment,
+            label=label,
+        )
+
+        # Save each validated value
+        saved = []
+        for field_pk, numeric in valid_values.items():
+            mv = MeasurementValue.objects.create(
+                customer_measurement=profile,
+                field_id=field_pk,
+                value=numeric,
+            )
+            saved.append({
+                "field_pk": field_pk,
+                "display_label": mv.field.display_label,
+                "value": str(mv.value),
+            })
+
+        return JsonResponse({
+            "ok": True,
+            "profile_pk": profile.pk,
+            "profile_label": profile.label,
+            "values_saved": len(saved),
+            "values": saved,
+        })
+
+
+class ViewMeasurementProfileView(RequiredPermissionMixin, View):
+    """
+    AJAX: Return the saved measurement values for a CustomerMeasurement profile.
+    GET /measurements/api/profile/<profile_pk>/
+    """
+
+    required_permission = "measurement.view_customermeasurement"
+
+    def get(self, request, profile_pk):
+        profile = get_object_or_404(
+            CustomerMeasurement, pk=profile_pk, is_deleted=False
+        )
+
+        values = (
+            MeasurementValue.objects
+            .filter(customer_measurement=profile)
+            .select_related("field")
+            .order_by("field__display_label")
+        )
+
+        fields = []
+        for mv in values:
+            fields.append({
+                "display_label": mv.field.display_label,
+                "value": str(mv.value),
+                "description": mv.field.description or "",
+            })
+
+        return JsonResponse({
+            "ok": True,
+            "profile_pk": profile.pk,
+            "profile_label": profile.label,
+            "customer_name": profile.customer.name,
+            "garment_type": profile.garment_type.name if profile.garment_type else "—",
+            "created_at": profile.created_at.strftime("%d %b %Y, %I:%M %p"),
+            "fields": fields,
+        })

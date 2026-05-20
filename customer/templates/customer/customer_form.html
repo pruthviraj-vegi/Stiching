@@ -1,0 +1,135 @@
+{% extends base_template|default:"base.html" %}
+{% load static %}
+
+{% block title %}{{ page_title|default:"Customer" }} - The Bespoke Tailor{% endblock %}
+
+{% block extra_css %}
+<style>
+    .image-preview-wrapper {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+    }
+    .image-preview {
+        width: 80px;
+        height: 80px;
+        border-radius: 50%;
+        object-fit: cover;
+        border: 3px solid var(--border);
+    }
+    .image-placeholder {
+        width: 80px;
+        height: 80px;
+        border-radius: 50%;
+        background: var(--page-bg);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: 3px dashed var(--border);
+        color: var(--muted-text);
+    }
+</style>
+{% endblock %}
+
+{% block utility_bar %}
+<div class="utility-bar flex items-center justify-between">
+    <div class="breadcrumb text-14">
+        <a href="{% url 'base:home' %}">Home</a>
+        <span class="breadcrumb-slash text-muted">/</span>
+        <a href="{% url 'customer:list' %}">Customers</a>
+        <span class="breadcrumb-slash text-muted">/</span>
+        <span class="active font-500">{{ page_title|default:"Customer Form" }}</span>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="page-container">
+    <div class="card-container padded" style="max-width: 640px; margin: 0 auto;">
+        <div class="page-header">
+            <h2 class="font-serif page-title">{{ page_title|default:"Customer" }}</h2>
+        </div>
+
+        {% if form.errors %}
+        <div class="alert alert-error mb-20">
+            <strong>Please fix the errors below:</strong>
+            <ul style="margin: 8px 0 0 16px; list-style: disc;">
+                {% for field, errors in form.errors.items %}
+                    {% for error in errors %}
+                    <li>{{ field|title }}: {{ error }}</li>
+                    {% endfor %}
+                {% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+
+        <form method="post" enctype="multipart/form-data" class="form-grid">
+            {% csrf_token %}
+            {% if is_popup %}
+            <input type="hidden" name="_popup" value="1">
+            {% endif %}
+
+            <!-- Photo Upload -->
+            <div class="form-group full-width">
+                <label for="id_image" class="form-label">Photo</label>
+                <div class="image-preview-wrapper">
+                    {% if form.instance.image %}
+                    <img src="{{ form.instance.image.url }}" alt="Current photo" class="image-preview">
+                    {% else %}
+                    <div class="image-placeholder">
+                        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                            <circle cx="12" cy="7" r="4"></circle>
+                        </svg>
+                    </div>
+                    {% endif %}
+                    <div class="flex-col gap-4">
+                        {{ form.image }}
+                        {% if form.instance.image %}
+                        <span class="text-12 text-muted">Upload a new image to replace the current one</span>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="id_name" class="form-label">Name *</label>
+                {{ form.name }}
+            </div>
+
+            <div class="form-group">
+                <label for="id_phone_number" class="form-label">Phone Number *</label>
+                {{ form.phone_number }}
+            </div>
+
+            <div class="form-group">
+                <label for="id_email" class="form-label">Email</label>
+                {{ form.email }}
+            </div>
+
+            <div class="form-group">
+                <label for="id_gender" class="form-label">Gender *</label>
+                {{ form.gender }}
+            </div>
+
+            <div class="form-group full-width">
+                <label for="id_address" class="form-label">Address</label>
+                {{ form.address }}
+            </div>
+
+            <div class="form-group full-width">
+                <label for="id_notes" class="form-label">Notes</label>
+                {{ form.notes }}
+            </div>
+
+            <div class="full-width flex items-center gap-12" style="margin-top: 12px;">
+                <button type="submit" class="btn btn-filled-accent font-sans font-500 text-14 flex items-center gap-8">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                    {{ submit_label|default:"Save" }}
+                </button>
+                <a href="{% url 'customer:list' %}" class="btn btn-outline-accent font-sans font-500 text-14">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

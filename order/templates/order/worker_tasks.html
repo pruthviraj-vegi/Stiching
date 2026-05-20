@@ -1,0 +1,232 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}My Tasks - The Bespoke Tailor{% endblock %}
+
+{% block extra_css %}
+<style>
+    .section-title {
+        font-family: 'Playfair Display', serif;
+        font-size: 24px;
+        margin-bottom: 24px;
+        color: var(--text);
+        border-bottom: 1px solid var(--border);
+        padding-bottom: 12px;
+    }
+    
+    .tasks-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 24px;
+        align-items: start;
+    }
+    
+    @media (max-width: 1024px) {
+        .tasks-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+    
+    .urgent-badge {
+        background: #FFEBEE;
+        color: #C62828;
+        padding: 2px 8px;
+        border-radius: 12px;
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        margin-left: 8px;
+    }
+
+    /* Card shell — no left accent */
+    .card { background: #fff; border: 0.5px solid #ddd; border-radius: 10px; overflow: hidden; margin-bottom: 16px; }
+
+    /* Tinted header */
+    .card-header {
+        display: flex; 
+        align-items: center; 
+        justify-content: space-between;
+        padding: 10px 12px;
+        background: #F7F5F2;           /* same warm tint as page bg, lighter */
+        border-bottom: 0.5px solid #ddd;
+    }
+    .order-id { font-size: 13px; font-weight: 500; color: #1a1a1a; }
+
+    /* Body — meta + actions side by side */
+    .card-body {
+        display: flex; 
+        align-items: center; 
+        justify-content: space-between;
+        padding: 10px 12px;
+        gap: 16px;
+    }
+    .meta-row { display: flex; gap: 20px; flex-wrap: wrap; }
+    .meta-item label { font-size: 10px; font-weight: 500; letter-spacing: 0.06em; color: #999; text-transform: uppercase; display: block; margin-bottom: 2px; }
+    .meta-item span  { font-size: 12px; color: #333; }
+
+    /* Actions inline in body */
+    .card-actions { display: flex; gap: 8px; flex-shrink: 0; align-items: center; }
+    .btn-outline { font-size: 11px; padding: 4px 11px; border-radius: 6px; border: 1px solid #C0522B; background: transparent; color: #C0522B; cursor: pointer; text-decoration: none; display: inline-block; text-align: center; }
+    .btn-dark    { font-size: 11px; padding: 4px 11px; border-radius: 6px; border: 1px solid #333; background: #333; color: #fff; cursor: pointer; text-decoration: none; display: inline-block; text-align: center; border-style: solid; }
+
+    /* Badges — same as A */
+    .status-badge { font-size: 10px; font-weight: 500; letter-spacing: 0.05em; padding: 3px 8px; border-radius: 4px; text-transform: uppercase; }
+    .badge-cutting   { background: #E6F1FB; color: #185FA5; border: 0.5px solid #B5D4F4; }
+    .badge-stitching { background: #E1F5EE; color: #0F6E56; border: 0.5px solid #9FE1CB; }
+    .badge-pending   { background: #FAEEDA; color: #854F0B; border: 0.5px solid #FAC775; }
+</style>
+{% endblock %}
+
+{% block utility_bar %}
+<div class="utility-bar flex items-center justify-between">
+    <div class="breadcrumb text-14">
+        <a href="{% url 'base:home' %}">Home</a>
+        <span class="breadcrumb-slash text-muted">/</span>
+        <span class="active font-500">My Tasks</span>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="page-container">
+    
+    {% if filter_stages %}
+    <div class="filters" style="margin-bottom: 24px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+        <span style="font-size: 14px; font-weight: 600; color: var(--muted-text); text-transform: uppercase; margin-right: 8px;">Filter by Task:</span>
+        <a href="?" class="btn btn-sm {% if not current_stage_filter %}btn-filled-accent{% else %}btn-outline-accent{% endif %}">
+            All Tasks
+        </a>
+        {% for stage in filter_stages %}
+        <a href="?stage={{ stage.name|urlencode }}" class="btn btn-sm {% if current_stage_filter == stage.name %}btn-filled-accent{% else %}btn-outline-accent{% endif %}">
+            {{ stage.name }}
+        </a>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="tasks-grid">
+        <!-- PRESENT WORKING -->
+        <div class="card-container padded">
+            <div class="page-header">
+                <h2 class="font-serif page-title" style="display: flex; align-items: center; gap: 12px;">
+                    Present Working
+                    <span style="font-family: sans-serif; font-size: 14px; font-weight: 600; background: #E8EAF6; color: #283593; padding: 2px 10px; border-radius: 12px;">{{ present_tasks|length }}</span>
+                </h2>
+            </div>
+
+            {% if present_tasks %}
+                
+                {% for task in present_tasks %}
+                <div class="card">
+                    <div class="card-header">
+                        <div class="order-id">
+                            <a href="{% url 'order:item_detail' task.order_item.order.pk task.order_item.pk %}" style="color: inherit; text-decoration: none;">
+                                {{ task.order_item.item_number|default:task.order_item.order.invoice_number }}
+                            </a>
+                            {% if task.order_item.is_urgent %}
+                            <span class="urgent-badge">Urgent</span>
+                            {% endif %}
+                        </div>
+                        <span class="status-badge {% if task.stage.name|lower == 'cutting' %}badge-cutting{% elif task.stage.name|lower == 'stitching' %}badge-stitching{% else %}badge-pending{% endif %}">
+                            {{ task.stage.name }}
+                        </span>
+                    </div>
+                    <div class="card-body">
+                        <div class="meta-row">
+                            <div class="meta-item">
+                                <label>Customer</label>
+                                <span>{{ task.order_item.order.customer.name }}</span>
+                            </div>
+                            <div class="meta-item">
+                                <label>Garment Type</label>
+                                <span>{{ task.order_item.garment_type.name }}</span>
+                            </div>
+                            <div class="meta-item">
+                                <label>Delivery Date</label>
+                                <span class="{% if task.order_item.is_urgent %}text-danger font-500{% endif %}">
+                                    {{ task.order_item.delivery_date|date:"d M Y"|default:"Not Set" }}
+                                </span>
+                            </div>
+                        </div>
+                        <div class="card-actions">
+                            <a href="{% url 'order:item_detail' task.order_item.order.pk task.order_item.pk %}" class="btn-outline">View Details</a>
+                            <form method="POST" action="{% url 'order:item_promote_stage' task.order_item.order.pk task.order_item.pk %}?next={{ request.path }}" style="display: inline;">
+                                {% csrf_token %}
+                                <button type="submit" class="btn-dark">Mark Completed</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+
+            {% else %}
+            <div class="text-center mt-32 mb-32">
+                <p class="text-muted mb-20">You have no active tasks currently assigned to you.</p>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- AVAILABLE FOR WORKING -->
+        <div class="card-container padded">
+            <div class="page-header">
+                <h2 class="font-serif page-title" style="display: flex; align-items: center; gap: 12px;">
+                    Available For Working
+                    <span style="font-family: sans-serif; font-size: 14px; font-weight: 600; background: #E3F2FD; color: #1565C0; padding: 2px 10px; border-radius: 12px;">{{ available_items|length }}</span>
+                </h2>
+            </div>
+
+            {% if available_items %}
+                
+                {% for item in available_items %}
+                <div class="card">
+                    <div class="card-header">
+                        <div class="order-id">
+                            <a href="{% url 'order:item_detail' item.order.pk item.pk %}" style="color: inherit; text-decoration: none;">
+                                {{ item.item_number|default:item.order.invoice_number }}
+                            </a>
+                            {% if item.is_urgent %}
+                            <span class="urgent-badge">Urgent</span>
+                            {% endif %}
+                        </div>
+                        <span class="status-badge {% if item.current_stage.name|lower == 'cutting' %}badge-cutting{% elif item.current_stage.name|lower == 'stitching' %}badge-stitching{% else %}badge-pending{% endif %}">
+                            Available for {{ item.current_stage.name }}
+                        </span>
+                    </div>
+                    <div class="card-body">
+                        <div class="meta-row">
+                            <div class="meta-item">
+                                <label>Customer</label>
+                                <span>{{ item.order.customer.name }}</span>
+                            </div>
+                            <div class="meta-item">
+                                <label>Garment Type</label>
+                                <span>{{ item.garment_type.name }}</span>
+                            </div>
+                            <div class="meta-item">
+                                <label>Delivery Date</label>
+                                <span class="{% if item.is_urgent %}text-danger font-500{% endif %}">
+                                    {{ item.delivery_date|date:"d M Y"|default:"Not Set" }}
+                                </span>
+                            </div>
+                        </div>
+                        <div class="card-actions">
+                            <a href="{% url 'order:item_detail' item.order.pk item.pk %}" class="btn-outline">View Details</a>
+                            <form method="POST" action="{% url 'order:item_assign_stage' item.order.pk item.pk %}?next={{ request.path }}" style="display: inline;">
+                                {% csrf_token %}
+                                <input type="hidden" name="master_id" value="{{ request.user.pk }}">
+                                <button type="submit" class="btn-dark">Claim Task</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+
+            {% else %}
+            <div class="text-center mt-32 mb-32">
+                <p class="text-muted mb-20">No tasks are currently available for your roles.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

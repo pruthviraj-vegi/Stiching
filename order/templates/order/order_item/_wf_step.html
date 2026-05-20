@@ -1,0 +1,72 @@
+{# Reusable workflow step partial — included from orderitem_detail.html #}
+{# Context: stage, step_num, step_state, item, order, stage_history, stage_masters #}
+
+<div class="wf-step {{ step_state }}">
+    <div class="wf-dot">
+        {% if step_state == "completed" %}✓{% else %}{{ step_num }}{% endif %}
+    </div>
+    <span class="wf-label">{{ stage.name }}</span>
+
+    {% if step_state == "completed" %}
+        {# Show who completed it #}
+        {% for h in stage_history %}
+            {% if h.stage_id == stage.id and h.completed_at %}
+                <div class="wf-info">{{ h.assigned_to.first_name|default:"Auto" }}</div>
+                <div class="wf-info text-muted" style="font-size: 10px;">{{ h.completed_at|date:"d M y, H:i" }}</div>
+            {% endif %}
+        {% endfor %}
+
+    {% elif step_state == "active" %}
+        {# Current stage — show assignment or action buttons #}
+        {% for h in stage_history %}
+            {% if h.stage_id == stage.id and not h.completed_at and h.assigned_to %}
+                <div class="wf-info">{{ h.assigned_to.first_name|default:h.assigned_to.phone_number }}</div>
+                {# Complete / Promote button #}
+                {% if perms.order.change_order or user.is_superuser %}
+                <div class="wf-action">
+                    <form method="post" action="{% url 'order:item_promote_stage' order.pk item.pk %}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn-assign" onclick="return confirm('Mark {{ stage.name }} as completed?')">✓ Complete</button>
+                    </form>
+                </div>
+                {% endif %}
+            {% endif %}
+        {% endfor %}
+
+        {# If no one assigned yet, show assign button #}
+        {% if stage.role %}
+            {# Check if unassigned — show assign button #}
+            {% if order.status == 'draft' %}
+                <span style="font-size: 11px; color: var(--muted-text); font-style: italic;">Confirm order to assign</span>
+            {% elif stage_masters and not item.is_delivered and not has_active_assignment %}
+                {% if perms.order.change_order or user.is_superuser %}
+                <div class="wf-action">
+                    <button type="button" onclick="document.getElementById('assignStageModal').showModal()" class="btn-assign">+ Assign</button>
+                </div>
+                {% endif %}
+            {% endif %}
+        {% else %}
+            {# System stage (Pending, Ready, Delivered) #}
+            {% if stage.name == "Ready" %}
+                {% if perms.order.change_order or user.is_superuser %}
+                <div class="wf-action">
+                    <form method="post" action="{% url 'order:item_mark_delivered' order.pk item.pk %}" style="margin: 0;">
+                        {% csrf_token %}
+                        <button type="submit" class="btn-assign" style="border-color: #2E7D32; color: #2E7D32;" onclick="return confirm('Mark this item as delivered?')">✓ Deliver</button>
+                    </form>
+                </div>
+                {% endif %}
+            {% elif stage.name == "Pending" %}
+                <div class="wf-info" style="color: #E65100;">Waiting</div>
+                {% if perms.order.change_order or user.is_superuser %}
+                <div class="wf-action">
+                    <form method="post" action="{% url 'order:item_promote_stage' order.pk item.pk %}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn-assign" onclick="return confirm('Move to next stage?')">→ Next</button>
+                    </form>
+                </div>
+                {% endif %}
+            {% endif %}
+        {% endif %}
+    {% endif %}
+</div>

@@ -1,0 +1,110 @@
+{% extends 'base.html' %}
+
+{% block title %}Dashboard - Stitchy{% endblock %}
+
+{% block utility_bar %}
+<div class="utility-bar flex items-center justify-between">
+    <div class="search-wrapper">
+        <div class="search-icon-wrapper">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-muted">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+        </div>
+        <input type="text" placeholder="Search orders, customers..." class="search-input" />
+    </div>
+    <div class="breadcrumb text-14">
+        Home <span class="breadcrumb-slash text-muted">/</span> <span class="active font-500">Dashboard</span>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="page-container">
+    <div class="card-container padded">
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="text-accent">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect></svg>
+                </div>
+                <div class="font-serif text-28 font-600 text-primary">156</div>
+                <div class="text-13 font-500 text-muted">Total Orders</div>
+            </div>
+
+            <div class="stat-card">
+                <div class="text-accent">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                </div>
+                <div class="font-serif text-28 font-600 text-primary">23</div>
+                <div class="text-13 font-500 text-muted">Pending Delivery</div>
+            </div>
+
+            <div class="stat-card">
+                <div class="text-accent">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                </div>
+                <div class="font-serif text-28 font-600 text-primary">89</div>
+                <div class="text-13 font-500 text-muted">Total Customers</div>
+            </div>
+
+            <div class="stat-card">
+                <div class="text-accent">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="16"></line><line x1="8" y1="12" x2="16" y2="12"></line></svg>
+                </div>
+                <div class="font-serif text-28 font-600 text-primary">₹2,45,000</div>
+                <div class="text-13 font-500 text-muted">Revenue This Month</div>
+            </div>
+        </div>
+
+        <h2 class="font-serif page-title mb-20">Recent Orders</h2>
+        <table class="text-14">
+            <thead>
+                <tr>
+                    <th>Order ID</th>
+                    <th>Customer</th>
+                    <th>Status</th>
+                    <th>Date</th>
+                    <th>Amount</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td class="font-serif font-600">BQ-2025-0042</td>
+                    <td>Priya Sharma</td>
+                    <td><span class="pill pill-12 pill-amber">Stitching</span></td>
+                    <td class="text-muted">20 May 2026</td>
+                    <td>₹15,000</td>
+                </tr>
+                <tr>
+                    <td class="font-serif font-600">BQ-2025-0041</td>
+                    <td>Anita Patel</td>
+                    <td><span class="pill pill-12 pill-amber">Cutting</span></td>
+                    <td class="text-muted">18 May 2026</td>
+                    <td>₹2,500</td>
+                </tr>
+                <tr>
+                    <td class="font-serif font-600">BQ-2025-0040</td>
+                    <td>Meera Joshi</td>
+                    <td><span class="pill pill-12 pill-green">Trial</span></td>
+                    <td class="text-muted">15 May 2026</td>
+                    <td>₹4,500</td>
+                </tr>
+                <tr>
+                    <td class="font-serif font-600">BQ-2025-0039</td>
+                    <td>Kavita Singh</td>
+                    <td><span class="pill pill-12 pill-gray">Delivered</span></td>
+                    <td class="text-muted">12 May 2026</td>
+                    <td>₹3,200</td>
+                </tr>
+                <tr>
+                    <td class="font-serif font-600">BQ-2025-0038</td>
+                    <td>Riya Khan</td>
+                    <td><span class="pill pill-12 pill-gray">Delivered</span></td>
+                    <td class="text-muted">10 May 2026</td>
+                    <td>₹1,800</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

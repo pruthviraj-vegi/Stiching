@@ -1,0 +1,695 @@
+"""
+Views for the order app.
+Pure Django SSR with class-based views.
+"""
+
+from django.views.generic import ListView, CreateView, UpdateView, DeleteView, DetailView, View, TemplateView
+from django.urls import reverse_lazy, reverse
+from django.http import HttpResponseRedirect
+from django.core.exceptions import PermissionDenied
+from django.core.exceptions import ValidationError
+from django.shortcuts import get_object_or_404, redirect
+from django.contrib import messages
+from django.contrib.auth import get_user_model
+
+from django.db import models
+from django.db.models import Count, Q
+
+from base.decorators import RequiredPermissionMixin
+
+from .models import (
+    Order, OrderItem,
+    DesignWork, OrderService,
+    Stage, OrderItemStageHistory,
+)
+from .forms import OrderCreateForm, OrderUpdateForm, OrderItemForm, OrderServiceForm
+from .services import (
+    workflow_svc,
+    order_svc,
+    order_item_svc,
+    service_image_ops,
+)
+
+
+# ─────────────────────────────────────────────
+# ORDER VIEWS
+# ─────────────────────────────────────────────
+
+class OrderListView(RequiredPermissionMixin, ListView):
+    """List all active (non-deleted) orders."""
+
+    required_permission = "order.view_order"
+    model = Order
+    template_name = "order/order/order_list.html"
+    context_object_name = "orders"
+
+    def get_queryset(self):
+        status = self.request.GET.get('status', 'all')
+        qs = (
+            Order.objects
+            .filter(is_deleted=False)
+            .select_related("customer", "created_by")
+            .annotate(
+                item_count=Count("items", filter=Q(items__is_deleted=False))
+            )
+            .order_by("-created_at")
+        )
+        if status != 'all':
+            qs = qs.filter(status=status)
+        return qs
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["current_status"] = self.request.GET.get('status', 'all')
+        return context
+
+
+class OrderCreateView(RequiredPermissionMixin, CreateView):
+    """Create a new order — only customer + notes. Invoice auto-generated, status=Draft."""
+
+    required_permission = "order.add_order"
+    model = Order
+    form_class = OrderCreateForm
+    template_name = "order/order/order_form.html"
+
+    def form_valid(self, form):
+        form.instance.created_by = self.request.user
+        response = super().form_valid(form)
+        return response
+
+    def get_success_url(self):
+        return reverse("order:detail", args=[self.object.pk])
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["page_title"] = "Create New Order"
+        context["submit_label"] = "Create Order"
+        return context
+
+
+class OrderDetailView(RequiredPermissionMixin, DetailView):
+    """Detail page showing order info and all its items."""
+
+    required_permission = "order.view_order"
+    model = Order
+    template_name = "order/order/order_detail.html"
+    context_object_name = "order"
+
+    def get_queryset(self):
+        return Order.objects.filter(is_deleted=False).select_related("customer", "created_by")
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["items"] = (
+            OrderItem.objects
+            .filter(order=self.object, is_deleted=False)
+            .select_related("garment_type", "base_measurement", "design_work", "current_stage")
+            .prefetch_related("stage_history__assigned_to", "design_images")
+            .order_by("created_at")
+        )
+        context["services"] = self.object.services.select_related("service_type").order_by("created_at")
+        context["item_form"] = OrderItemForm()
+        return context
+
+
+class OrderUpdateView(RequiredPermissionMixin, UpdateView):
+    """Update an existing order — status and notes only."""
+
+    required_permission = "order.change_order"
+    model = Order
+    form_class = OrderUpdateForm
+    template_name = "order/order/order_form.html"
+
+    def get_queryset(self):
+        return Order.objects.filter(is_deleted=False)
+
+    def get_success_url(self):
+        return reverse("order:detail", args=[self.object.pk])
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["page_title"] = "Edit Order"
+        context["submit_label"] = "Save Changes"
+        context["is_edit"] = True
+        return context
+
+
+class OrderDeleteView(RequiredPermissionMixin, DeleteView):
+    """Soft-delete an order."""
+
+    required_permission = "order.delete_order"
+    model = Order
+    template_name = "order/order/order_confirm_delete.html"
+    success_url = reverse_lazy("order:list")
+
+    def get_queryset(self):
+        return Order.objects.filter(is_deleted=False)
+
+    def form_valid(self, form):
+        self.object = self.get_object()
+        self.object.soft_delete()
+        return HttpResponseRedirect(self.success_url)
+
+
+# ─────────────────────────────────────────────
+# ORDER VIEWS
+# ─────────────────────────────────────────────
+
+class OrderConfirmView(RequiredPermissionMixin, View):
+    """Confirm an order, changing its status from Draft to Confirmed."""
+    required_permission = "order.change_order"
+
+    def post(self, request, pk):
+        order = get_object_or_404(Order, pk=pk, is_deleted=False)
+        try:
+            if order_svc.confirm(order):
+                messages.success(request, "Order confirmed successfully.")
+        except ValidationError as e:
+            messages.error(request, str(e.message) if hasattr(e, 'message') else str(e))
+            return redirect("order:detail", pk=pk)
+        return redirect("report:order_report", pk=pk)
+
+
+# ─────────────────────────────────────────────
+# ORDER ITEM VIEWS (scoped to an order)
+# ─────────────────────────────────────────────
+
+class WorkListView(RequiredPermissionMixin, ListView):
+    """List all works, filterable by status, sorted by urgency and date."""
+
+    required_permission = "order.view_orderitem"
+    model = OrderItem
+    template_name = "order/order_item/work_list.html"
+    context_object_name = "items"
+
+    def dispatch(self, request, *args, **kwargs):
+        if not request.user.is_superuser:
+            raise PermissionDenied("Only superusers can view the work list.")
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_queryset(self):
+        status = self.request.GET.get('status', 'pending')
+
+        # Base: all work items (not just ones with design work)
+        qs = (
+            OrderItem.objects
+            .filter(is_deleted=False)
+            .select_related(
+                "order", "order__customer", "garment_type",
+                "design_work", "current_stage",
+            )
+            .prefetch_related("stage_history__assigned_to")
+        )
+
+        if status == 'pending':
+            qs = qs.filter(current_stage__name="Pending", is_delivered=False)
+        elif status == 'maggam':
+            qs = qs.filter(design_work__work_type=DesignWork.WorkType.MAGGAM, is_delivered=False)
+        elif status == 'machine':
+            qs = qs.filter(design_work__work_type=DesignWork.WorkType.MACHINE, is_delivered=False)
+        elif status == 'process':
+            # Items still in a design stage (Maggam Work or Machine Work)
+            qs = qs.filter(
+                is_delivered=False,
+                current_stage__name__in=["Maggam Work", "Machine Work"],
+            )
+        elif status == 'cutting':
+            qs = qs.filter(current_stage__name="Cutting", is_delivered=False)
+        elif status == 'stitching':
+            qs = qs.filter(current_stage__name="Stitching", is_delivered=False)
+        elif status == 'ready':
+            qs = qs.filter(current_stage__name="Ready", is_delivered=False)
+        elif status == 'delivered':
+            qs = qs.filter(is_delivered=True)
+        elif status == 'all':
+            qs = qs.filter(is_delivered=False, current_stage__name__isnull=False)
+
+        return qs.order_by("-is_urgent", "delivery_date")
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["current_status"] = self.request.GET.get('status', 'pending')
+        return context
+
+
+class OrderItemDetailView(RequiredPermissionMixin, DetailView):
+    """Detail view for an individual order item, showing all measurements, images, and notes."""
+
+    required_permission = "order.view_orderitem"
+    model = OrderItem
+    template_name = "order/order_item/orderitem_detail.html"
+    context_object_name = "item"
+
+    def get_queryset(self):
+        return (
+            OrderItem.objects
+            .filter(is_deleted=False, order_id=self.kwargs["order_pk"])
+            .select_related("order", "order__customer", "garment_type", "base_measurement", "current_stage")
+            .prefetch_related(
+                "add_ons", "design_images",
+                "stage_history__assigned_to",
+                "base_measurement__values__field",
+            )
+        )
+        
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["order"] = self.object.order
+
+        # Get design work (may not exist)
+        try:
+            context["design_work"] = self.object.design_work
+        except DesignWork.DoesNotExist:
+            context["design_work"] = None
+
+        # ── Workflow stage data ──
+        stage_history_qs = self.object.stage_history.select_related(
+            "stage", "assigned_to"
+        ).order_by("started_at")
+        context["stage_history"] = stage_history_qs
+        
+        context["has_active_assignment"] = any(
+            h.stage_id == self.object.current_stage_id 
+            and h.completed_at is None 
+            and h.assigned_to_id is not None
+            for h in stage_history_qs
+        )
+
+        # Get all workflow steps for display
+        if self.object.workflow:
+            context["workflow_stages"] = self.object.workflow.get_ordered_stages()
+        else:
+            context["workflow_stages"] = []
+
+        # Get eligible masters for current stage (from Groups)
+        if self.object.current_stage and self.object.current_stage.role:
+            from django.contrib.auth import get_user_model
+            User = get_user_model()
+            context["stage_masters"] = User.objects.filter(
+                is_active=True,
+                groups=self.object.current_stage.role,
+            )
+        else:
+            context["stage_masters"] = []
+
+        return context
+
+
+class OrderItemCreateView(RequiredPermissionMixin, CreateView):
+    """Add an item to an order."""
+
+    required_permission = "order.add_orderitem"
+    model = OrderItem
+    form_class = OrderItemForm
+    template_name = "order/order_item/orderitem_form.html"
+
+    def dispatch(self, request, *args, **kwargs):
+        from django.shortcuts import get_object_or_404
+        order = get_object_or_404(Order, pk=self.kwargs["order_pk"])
+        if order.status != Order.Status.DRAFT:
+            raise PermissionDenied("Cannot add items to an order that is not in Draft status.")
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs['order'] = get_object_or_404(Order, pk=self.kwargs["order_pk"])
+        return kwargs
+
+    def get_initial(self):
+        initial = super().get_initial()
+        order_pk = self.kwargs.get("order_pk")
+        
+        # If this order already has items, prefill some common fields from the last added item
+        last_item = OrderItem.objects.filter(order_id=order_pk).order_by('-pk').first()
+        if last_item:
+            if last_item.garment_type_id:
+                initial['garment_type'] = last_item.garment_type_id
+            if last_item.base_measurement_id:
+                initial['base_measurement'] = last_item.base_measurement_id
+            if last_item.delivery_date:
+                initial['delivery_date'] = last_item.delivery_date
+            if last_item.price:
+                initial['price'] = last_item.price
+                
+        return initial
+
+    def form_valid(self, form):
+        form.instance.order_id = self.kwargs["order_pk"]
+        response = super().form_valid(form)
+        
+        order_item_svc.save_design_work(self.object, form.cleaned_data)
+        order_item_svc.save_addons_from_post(self.object, self.request.POST)
+        order_item_svc.save_design_images(self.object, self.request.FILES.getlist("design_images"))
+        
+        # Recalculate order total after adding item
+        self.object.order.recalculate_total()
+        return response
+
+    def get_success_url(self):
+        return reverse("order:detail", args=[self.kwargs["order_pk"]])
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["order"] = Order.objects.get(pk=self.kwargs["order_pk"])
+        context["page_title"] = "Add Order Item"
+        context["submit_label"] = "Add Item"
+        return context
+
+
+class OrderItemUpdateView(RequiredPermissionMixin, UpdateView):
+    """Update an order item."""
+
+    required_permission = "order.change_orderitem"
+    model = OrderItem
+    form_class = OrderItemForm
+    template_name = "order/order_item/orderitem_form.html"
+
+    def get_queryset(self):
+        return OrderItem.objects.filter(is_deleted=False, order_id=self.kwargs["order_pk"])
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs['order'] = get_object_or_404(Order, pk=self.kwargs["order_pk"])
+        return kwargs
+
+    def get_object(self, queryset=None):
+        obj = super().get_object(queryset)
+        if obj.order.status != Order.Status.DRAFT:
+            raise PermissionDenied("Cannot modify items of an order that has been confirmed.")
+        if obj.is_delivered:
+            raise PermissionDenied("Delivered items cannot be modified.")
+        return obj
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        
+        # Handle design work
+        order_item_svc.save_design_work(self.object, form.cleaned_data, is_update=True)
+        
+        # Recreate addons
+        self.object.add_ons.all().delete()
+        order_item_svc.save_addons_from_post(self.object, self.request.POST)
+        
+        # Save new design images
+        order_item_svc.save_design_images(self.object, self.request.FILES.getlist("design_images"))
+        
+        # Handle deleted design images
+        order_item_svc.delete_design_images(self.object, self.request.POST)
+            
+        # Recalculate order total after updating item
+        self.object.order.recalculate_total()
+        return response
+
+    def get_success_url(self):
+        return reverse("order:detail", args=[self.kwargs["order_pk"]])
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["order"] = Order.objects.get(pk=self.kwargs["order_pk"])
+        context["page_title"] = "Edit Order Item"
+        context["submit_label"] = "Save Changes"
+        return context
+
+
+class OrderItemDeleteView(RequiredPermissionMixin, DeleteView):
+    """Soft-delete an order item."""
+
+    required_permission = "order.delete_orderitem"
+    model = OrderItem
+    template_name = "order/order_item/orderitem_confirm_delete.html"
+
+    def get_queryset(self):
+        return OrderItem.objects.filter(is_deleted=False, order_id=self.kwargs["order_pk"])
+
+    def get_object(self, queryset=None):
+        obj = super().get_object(queryset)
+        if obj.order.status != Order.Status.DRAFT:
+            raise PermissionDenied("Cannot delete items of an order that has been confirmed.")
+        if obj.is_delivered:
+            raise PermissionDenied("Delivered items cannot be deleted.")
+        return obj
+
+    def get_success_url(self):
+        return reverse("order:detail", args=[self.kwargs["order_pk"]])
+
+    def form_valid(self, form):
+        self.object = self.get_object()
+        order = self.object.order
+        self.object.soft_delete()
+        # Recalculate order total after removing item
+        order.recalculate_total()
+        return HttpResponseRedirect(self.get_success_url())
+
+
+class OrderItemMarkDeliveredView(RequiredPermissionMixin, View):
+    """Mark an order item as delivered — checks stage system."""
+    required_permission = "order.change_orderitem"
+
+    def post(self, request, order_pk, pk):
+        item = get_object_or_404(OrderItem, pk=pk, order_id=order_pk, is_deleted=False)
+        workflow_svc.mark_delivered(item)
+        return redirect("order:item_detail", order_pk=order_pk, pk=pk)
+
+
+# ─────────────────────────────────────────────
+# ORDER SERVICE VIEWS (scoped to an order)
+# ─────────────────────────────────────────────
+
+class OrderServiceCreateView(RequiredPermissionMixin, CreateView):
+    """Add a service to an order."""
+    required_permission = "order.add_orderservice"
+    model = OrderService
+    form_class = OrderServiceForm
+    template_name = "order/order_service/orderservice_form.html"
+
+    def dispatch(self, request, *args, **kwargs):
+        from django.shortcuts import get_object_or_404
+        order = get_object_or_404(Order, pk=self.kwargs["order_pk"])
+        if order.status != Order.Status.DRAFT:
+            raise PermissionDenied("Cannot add services to an order that is not in Draft status.")
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs['order'] = get_object_or_404(Order, pk=self.kwargs["order_pk"])
+        return kwargs
+
+    def form_valid(self, form):
+        form.instance.order_id = self.kwargs["order_pk"]
+        response = super().form_valid(form)
+        service_image_ops.save_images(self.object, self.request.FILES.getlist("service_images"))
+        self.object.order.recalculate_total()
+        return response
+
+    def get_success_url(self):
+        return reverse("order:detail", args=[self.kwargs["order_pk"]])
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["order"] = Order.objects.get(pk=self.kwargs["order_pk"])
+        context["page_title"] = "Add Order Service"
+        context["submit_label"] = "Add Service"
+        return context
+
+
+class OrderServiceUpdateView(RequiredPermissionMixin, UpdateView):
+    """Update an order service."""
+    required_permission = "order.change_orderservice"
+    model = OrderService
+    form_class = OrderServiceForm
+    template_name = "order/order_service/orderservice_form.html"
+
+    def get_queryset(self):
+        return OrderService.objects.filter(order_id=self.kwargs["order_pk"])
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs['order'] = get_object_or_404(Order, pk=self.kwargs["order_pk"])
+        return kwargs
+
+    def get_object(self, queryset=None):
+        obj = super().get_object(queryset)
+        if obj.order.status != Order.Status.DRAFT:
+            raise PermissionDenied("Cannot modify services of an order that has been confirmed.")
+        if obj.is_completed:
+            raise PermissionDenied("Completed services cannot be modified.")
+        return obj
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        service_image_ops.save_images(self.object, self.request.FILES.getlist("service_images"))
+        service_image_ops.delete_images(self.object, self.request.POST)
+        self.object.order.recalculate_total()
+        return response
+
+    def get_success_url(self):
+        return reverse("order:detail", args=[self.kwargs["order_pk"]])
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["order"] = Order.objects.get(pk=self.kwargs["order_pk"])
+        context["page_title"] = "Edit Order Service"
+        context["submit_label"] = "Save Changes"
+        return context
+
+
+class OrderServiceDeleteView(RequiredPermissionMixin, DeleteView):
+    """Delete an order service."""
+    required_permission = "order.delete_orderservice"
+    model = OrderService
+    template_name = "order/order_service/orderservice_confirm_delete.html"
+
+    def get_queryset(self):
+        return OrderService.objects.filter(order_id=self.kwargs["order_pk"])
+
+    def get_object(self, queryset=None):
+        obj = super().get_object(queryset)
+        if obj.order.status != Order.Status.DRAFT:
+            raise PermissionDenied("Cannot delete services of an order that has been confirmed.")
+        if obj.is_completed:
+            raise PermissionDenied("Completed services cannot be deleted.")
+        return obj
+
+    def get_success_url(self):
+        return reverse("order:detail", args=[self.kwargs["order_pk"]])
+
+    def form_valid(self, form):
+        self.object = self.get_object()
+        order = self.object.order
+        self.object.delete()  # OrderService doesn't subclass SoftDeleteModel according to models.py
+        order.recalculate_total()
+        return HttpResponseRedirect(self.get_success_url())
+
+
+class OrderServiceCompleteView(RequiredPermissionMixin, View):
+    """Mark an order service as completed."""
+    required_permission = "order.change_orderservice"
+
+    def post(self, request, order_pk, pk):
+        service = get_object_or_404(OrderService, pk=pk, order_id=order_pk)
+        service.is_completed = True
+        service.save(update_fields=["is_completed"])
+        return redirect("order:detail", pk=order_pk)
+
+# ─────────────────────────────────────────────
+# GENERIC WORKFLOW VIEWS (dynamic stage system)
+# ─────────────────────────────────────────────
+
+class StageAssignView(RequiredPermissionMixin, View):
+    """
+    Generic view to assign a master to the current stage of an order item.
+    Works with ANY stage — no hardcoded stage names needed.
+    POST params: master_id (user to assign)
+    """
+    required_permission = "order.change_orderitem"
+
+    def post(self, request, order_pk, pk):
+        item = get_object_or_404(OrderItem, pk=pk, order_id=order_pk, is_deleted=False)
+
+        master_id = request.POST.get("master_id")
+        if not master_id:
+            raise PermissionDenied("No master selected.")
+
+        master = get_object_or_404(get_user_model(), pk=master_id)
+        
+        workflow_svc.assign_to_stage(item, master)
+
+        next_url = request.POST.get("next") or request.GET.get("next")
+        if next_url:
+            return redirect(next_url)
+        return redirect("order:item_detail", order_pk=order_pk, pk=pk)
+
+
+class StagePromoteView(RequiredPermissionMixin, View):
+    """
+    Generic view to complete the current stage and move
+    an order item to the next stage in its workflow.
+    """
+    required_permission = "order.change_orderitem"
+
+    def post(self, request, order_pk, pk):
+        item = get_object_or_404(OrderItem, pk=pk, order_id=order_pk, is_deleted=False)
+
+        workflow_svc.promote_stage(item)
+
+        next_url = request.POST.get("next") or request.GET.get("next")
+        if next_url:
+            return redirect(next_url)
+        return redirect("order:item_detail", order_pk=order_pk, pk=pk)
+
+
+# ─────────────────────────────────────────────
+# WORKER DASHBOARD VIEW (Groups-based)
+# ─────────────────────────────────────────────
+
+class WorkerTasksView(RequiredPermissionMixin, TemplateView):
+    """
+    Dashboard for workers showing their current tasks and available work.
+    Uses Django Groups to determine which stages a user can work on.
+    Allows filtering by specific stages (e.g. Cutting, Stitching).
+    """
+    required_permission = "order.view_orderitem"
+    template_name = "order/worker_tasks.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        user = self.request.user
+
+        # ── PRESENT WORKING (assigned to this user, not completed) ──
+        present_tasks = OrderItemStageHistory.objects.filter(
+            assigned_to=user,
+            completed_at__isnull=True,
+            order_item__is_deleted=False,
+            stage=models.F("order_item__current_stage"),
+        ).select_related(
+            "stage", "order_item", "order_item__order",
+            "order_item__order__customer", "order_item__garment_type",
+            "order_item__base_measurement",
+        ).prefetch_related(
+            "order_item__design_images",
+            "order_item__base_measurement__values__field",
+        )
+        
+        stage_filter = self.request.GET.get('stage')
+        if stage_filter:
+            present_tasks = present_tasks.filter(stage__name=stage_filter)
+            
+        context["present_tasks"] = present_tasks
+
+        # ── AVAILABLE FOR WORKING (based on user's Groups) ──
+        user_groups = user.groups.all()
+
+        # Find all stages this user can work on
+        user_stages = Stage.objects.filter(role__in=user_groups)
+
+        # Items at those stages that are unassigned
+        available_items = OrderItem.objects.filter(
+            is_deleted=False,
+            order__status=Order.Status.CONFIRMED,
+            current_stage__in=user_stages,
+            # Only include items that are unassigned in their current stage
+            stage_history__stage=models.F("current_stage"),
+            stage_history__completed_at__isnull=True,
+            stage_history__assigned_to__isnull=True,
+        ).select_related(
+            "order", "order__customer", "garment_type",
+            "base_measurement", "current_stage",
+        ).prefetch_related(
+            "design_images", "base_measurement__values__field",
+        ).distinct()
+
+        if stage_filter:
+            available_items = available_items.filter(current_stage__name=stage_filter)
+
+        context["available_items"] = available_items
+        
+        # Get stages for filtering
+        present_stages = Stage.objects.filter(
+            id__in=OrderItemStageHistory.objects.filter(
+                assigned_to=user, completed_at__isnull=True
+            ).values('stage_id')
+        )
+        context["filter_stages"] = (user_stages | present_stages).distinct()
+        context["current_stage_filter"] = stage_filter
+
+        return context

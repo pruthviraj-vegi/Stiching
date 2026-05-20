@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Works - The Bespoke Tailor{% endblock %}
+
+{% block extra_css %}
+<style>
+    .status-pill {
+        display: inline-flex;
+        align-items: center;
+        padding: 4px 12px;
+        border-radius: 20px;
+        font-size: 12px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.3px;
+    }
+    .status-pending    { background: #FFF3E0; color: #E65100; }
+    .status-cutting    { background: #E3F2FD; color: #1565C0; }
+    .status-stitching  { background: #E8EAF6; color: #283593; }
+    .status-design_work { background: #F3E5F5; color: #7B1FA2; }
+    .status-ready      { background: #E8F5E9; color: #2E7D32; }
+    .status-delivered  { background: #F5F5F5; color: #757575; }
+    
+    .urgent-badge {
+        background: #FFEBEE;
+        color: #C62828;
+        padding: 2px 8px;
+        border-radius: 12px;
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        margin-left: 8px;
+    }
+
+    .filter-tabs {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 24px;
+        overflow-x: auto;
+        padding-bottom: 4px;
+    }
+    .filter-tab {
+        padding: 8px 16px;
+        border-radius: 20px;
+        font-size: 14px;
+        font-weight: 500;
+        color: var(--text-muted);
+        background: var(--bg-secondary);
+        text-decoration: none;
+        transition: all 0.2s ease;
+        white-space: nowrap;
+    }
+    .filter-tab:hover {
+        background: var(--border);
+        color: var(--text);
+    }
+    .filter-tab.active {
+        background: var(--accent);
+        color: white;
+    }
+</style>
+{% endblock %}
+
+{% block utility_bar %}
+<div class="utility-bar flex items-center justify-between">
+    <div class="search-wrapper">
+        <div class="search-icon-wrapper">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-muted">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+        </div>
+        <input type="text" placeholder="Search works..." class="search-input" />
+    </div>
+    <div class="breadcrumb text-14">
+        <a href="{% url 'base:home' %}">Home</a>
+        <span class="breadcrumb-slash text-muted">/</span>
+        <a href="{% url 'order:list' %}">Orders</a>
+        <span class="breadcrumb-slash text-muted">/</span>
+        <span class="active font-500">Works</span>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="page-container">
+    <div class="card-container padded">
+        <div class="page-header">
+            <h2 class="font-serif page-title">Works</h2>
+        </div>
+
+        <div class="filter-tabs">
+            <a href="?status=pending" class="filter-tab {% if current_status == 'pending' %}active{% endif %}">Pending</a>
+            <a href="?status=all" class="filter-tab {% if current_status == 'all' %}active{% endif %}">All Working</a>
+            <div style="width: 2px; background: var(--border); border-radius: 2px; margin: 0 4px;"></div>
+            <a href="?status=cutting" class="filter-tab {% if current_status == 'cutting' %}active{% endif %}">Cutting</a>
+            <a href="?status=stitching" class="filter-tab {% if current_status == 'stitching' %}active{% endif %}">Stitching</a>
+            <a href="?status=maggam" class="filter-tab {% if current_status == 'maggam' %}active{% endif %}">Maggam Work</a>
+            <a href="?status=machine" class="filter-tab {% if current_status == 'machine' %}active{% endif %}">Machine Work</a>
+            <a href="?status=process" class="filter-tab {% if current_status == 'process' %}active{% endif %}">Any Design Work</a>
+            <div style="width: 2px; background: var(--border); border-radius: 2px; margin: 0 4px;"></div>
+            <a href="?status=ready" class="filter-tab {% if current_status == 'ready' %}active{% endif %}">Ready for Delivery</a>
+            <a href="?status=delivered" class="filter-tab {% if current_status == 'delivered' %}active{% endif %}">Delivered</a>
+        </div>
+
+        {% if items %}
+        <table class="text-14">
+            <thead>
+                <tr>
+                    <th>Item #</th>
+                    <th>Customer</th>
+                    <th>Type</th>
+                    <th>Work Type</th>
+                    <th>Delivery Date</th>
+                    <th>Status</th>
+                    <th>At Whom</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in items %}
+                <tr>
+                    <td class="font-500">
+                        <a href="{% url 'order:item_detail' item.order.pk item.pk %}" style="color: inherit; text-decoration: none; border-bottom: 1px dashed var(--border);">
+                            {{ item.item_number|default:item.order.invoice_number }}
+                        </a>
+                        {% if item.is_urgent %}
+                        <span class="urgent-badge">Urgent</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ item.order.customer.name }}</td>
+                    <td>{{ item.garment_type.name }}</td>
+                    <td>
+                        {% if item.design_work %}
+                            {{ item.design_work.get_work_type_display }}
+                        {% else %}
+                            <span class="text-muted">-</span>
+                        {% endif %}
+                    </td>
+                    <td class="{% if item.is_urgent %}font-500 text-danger{% endif %}">
+                        {{ item.delivery_date|date:"d M Y"|default:"Not Set" }}
+                    </td>
+                    <td>
+                        <span class="status-pill status-{{ item.overall_status }}">{{ item.overall_status_display }}</span>
+                    </td>
+                    <td>
+                        {% if item.current_assignee %}
+                            <span class="font-500">{{ item.current_assignee.get_full_name|default:item.current_assignee.username }}</span>
+                        {% else %}
+                            <span class="text-muted">Unassigned</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <div class="flex gap-8">
+                            <a href="{% url 'order:item_detail' item.order.pk item.pk %}" class="icon-btn" title="View Item">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                            </a>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div class="text-center mt-32 mb-32">
+            <p class="text-muted mb-20">No works found for this status.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{{ page_title|default:"Order Service" }} - The Bespoke Tailor{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+<style>
+    /* ── Custom File Upload Box ── */
+    .image-upload-box {
+        position: relative; border: 2px dashed var(--border); border-radius: var(--radius-md);
+        background: #FAFAFA; padding: 24px 16px; text-align: center; cursor: pointer;
+        transition: all 0.2s ease; display: flex; flex-direction: column; align-items: center; justify-content: center;
+        min-height: 100px;
+        font-size: 0; color: transparent; /* Hide Django default text */
+    }
+    .image-upload-box:hover { border-color: var(--accent); background: rgba(192, 98, 47, 0.03); }
+    .image-upload-box input[type="file"] {
+        position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+        opacity: 0; cursor: pointer; z-index: 10;
+    }
+    .image-upload-box a, .image-upload-box label, .image-upload-box input[type="checkbox"], .image-upload-box br {
+        display: none; /* Hide Django clearable output elements */
+    }
+    .image-upload-icon { color: var(--muted-text); margin-bottom: 8px; transition: color 0.2s; }
+    .image-upload-box:hover .image-upload-icon { color: var(--accent); }
+    .image-upload-text { font-size: 13px; font-weight: 500; color: #333; pointer-events: none; }
+    .image-upload-hint { font-size: 11px; color: var(--muted-text); pointer-events: none; margin-top: 4px; }
+
+    .existing-file-preview {
+        display: flex; align-items: center; gap: 12px; margin-top: 10px;
+        flex-wrap: wrap;
+    }
+    .existing-image-wrapper {
+        position: relative; display: inline-block; border-radius: var(--radius-sm);
+    }
+    .existing-image-wrapper img {
+        width: 64px; height: 64px; object-fit: cover; border-radius: var(--radius-sm); border: 1px solid var(--border);
+        transition: all 0.2s ease; display: block;
+    }
+    .existing-image-wrapper audio {
+        height: 36px; transition: all 0.2s ease; display: block;
+    }
+    .remove-checkbox { display: none; }
+    .remove-badge {
+        position: absolute; top: -8px; right: -8px; z-index: 20;
+        width: 22px; height: 22px; background: #C62828; color: white;
+        border-radius: 50%; display: flex; align-items: center; justify-content: center;
+        cursor: pointer; box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        opacity: 0; transform: scale(0.8); transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+    .existing-image-wrapper:hover .remove-badge { opacity: 1; transform: scale(1); }
+    .remove-checkbox:checked ~ img, .remove-checkbox:checked ~ audio {
+        opacity: 0.3; filter: grayscale(100%);
+    }
+    .remove-checkbox:checked ~ .remove-badge {
+        opacity: 1; transform: scale(1) rotate(45deg); background: #555;
+    }
+</style>
+{% endblock %}
+
+{% block utility_bar %}
+<div class="utility-bar flex items-center justify-between">
+    <div class="breadcrumb text-14">
+        <a href="{% url 'base:home' %}">Home</a>
+        <span class="breadcrumb-slash text-muted">/</span>
+        <a href="{% url 'order:list' %}">Orders</a>
+        <span class="breadcrumb-slash text-muted">/</span>
+        <a href="{% url 'order:detail' order.pk %}">{{ order.invoice_number }}</a>
+        <span class="breadcrumb-slash text-muted">/</span>
+        <span class="active font-500">{{ page_title|default:"Order Service" }}</span>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="page-container">
+    <div class="card-container padded" style="max-width: 600px; margin: 0 auto;">
+        <div class="page-header">
+            <h2 class="font-serif page-title">{{ page_title|default:"Order Service" }}</h2>
+        </div>
+
+        {% if form.errors %}
+        <div class="alert alert-error mb-20">
+            <strong>Please fix the errors below:</strong>
+            <ul style="margin: 8px 0 0 16px; list-style: disc;">
+                {% for field, errors in form.errors.items %}
+                    {% for error in errors %}
+                    <li>{{ field|title }}: {{ error }}</li>
+                    {% endfor %}
+                {% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+
+        <form method="post" class="form-grid" enctype="multipart/form-data">
+            {% csrf_token %}
+
+            <div class="form-group full-width">
+                <label for="id_service_type" class="form-label">Service Type *</label>
+                {{ form.service_type }}
+            </div>
+
+            <div class="form-group">
+                <label for="id_quantity" class="form-label">Quantity *</label>
+                {{ form.quantity }}
+            </div>
+
+            <div class="form-group">
+                <label for="id_unit_price" class="form-label">Unit Price (₹) *</label>
+                {{ form.unit_price }}
+            </div>
+
+            <div class="form-group">
+                <label for="id_delivery_date" class="form-label">Delivery Date</label>
+                {{ form.delivery_date }}
+            </div>
+
+            <div class="form-group full-width">
+                <label for="id_notes" class="form-label">Notes</label>
+                {{ form.notes }}
+            </div>
+
+            <div class="form-group full-width">
+                <label for="id_voice_note" class="form-label flex items-center gap-6">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg>
+                    Voice Note (Optional)
+                </label>
+                <div class="image-upload-box" style="min-height: 80px; padding: 16px;">
+                    <svg class="image-upload-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg>
+                    <div class="image-upload-text">Upload Audio</div>
+                    {{ form.voice_note }}
+                </div>
+                {% if object.voice_note %}
+                <div class="existing-file-preview">
+                    <div class="existing-image-wrapper" style="width: 100%; display: flex; align-items: center;">
+                        <input type="checkbox" name="voice_note-clear" id="custom_voice_note_clear" class="remove-checkbox">
+                        <audio controls src="{{ object.voice_note.url }}" style="flex: 1;"></audio>
+                        <label for="custom_voice_note_clear" class="remove-badge" title="Remove" style="position: relative; top: 0; right: 0; margin-left: 12px; transform: scale(1); opacity: 1;">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                        </label>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="form-group full-width" style="margin-top: 16px;">
+                <label class="form-label">Reference Images</label>
+                <div style="display: flex; gap: 16px; align-items: stretch;">
+                    <div class="image-upload-box" style="flex: 1; padding: 16px; min-height: 80px;">
+                        <svg class="image-upload-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
+                        <div class="image-upload-text">Upload Images</div>
+                        <div class="image-upload-hint">Multiple allowed</div>
+                        <input type="file" name="service_images" multiple accept="image/*" class="form-input" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; z-index: 10;">
+                    </div>
+                    {% if object.images.all %}
+                    <div class="existing-file-preview" style="margin: 0; background: transparent; border: none; padding: 0; flex: 1.5; justify-content: flex-start;">
+                        {% for img in object.images.all %}
+                        <div class="existing-image-wrapper">
+                            <input type="checkbox" name="delete_service_image_{{ img.pk }}" id="del_service_{{ img.pk }}" class="remove-checkbox">
+                            <img src="{{ img.image.url }}" alt="Ref" style="height: 100%; min-height: 80px; width: 80px;">
+                            <label for="del_service_{{ img.pk }}" class="remove-badge" title="Remove">
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                            </label>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="full-width flex items-center gap-12" style="margin-top: 12px;">
+                <button type="submit" class="btn btn-filled-accent font-sans font-500 text-14 flex items-center gap-8">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                    {{ submit_label|default:"Save" }}
+                </button>
+                <a href="{% url 'order:detail' order.pk %}" class="btn btn-outline-accent font-sans font-500 text-14">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+<script>
+    flatpickr('input[type="date"]', {
+        dateFormat: "Y-m-d",
+        allowInput: true
+    });
+</script>
+{% endblock %}

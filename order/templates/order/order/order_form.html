@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{{ page_title|default:"Order" }} - The Bespoke Tailor{% endblock %}
+
+{% block utility_bar %}
+<div class="utility-bar flex items-center justify-between">
+    <div class="breadcrumb text-14">
+        <a href="{% url 'base:home' %}">Home</a>
+        <span class="breadcrumb-slash text-muted">/</span>
+        <a href="{% url 'order:list' %}">Orders</a>
+        <span class="breadcrumb-slash text-muted">/</span>
+        <span class="active font-500">{{ page_title|default:"Order Form" }}</span>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="page-container">
+    <div class="card-container padded" style="max-width: 600px; margin: 0 auto;">
+        <div class="page-header">
+            <h2 class="font-serif page-title">{{ page_title|default:"Order" }}</h2>
+        </div>
+
+        {% if form.errors %}
+        <div class="alert alert-error mb-20">
+            <strong>Please fix the errors below:</strong>
+            <ul style="margin: 8px 0 0 16px; list-style: disc;">
+                {% for field, errors in form.errors.items %}
+                    {% for error in errors %}
+                    <li>{{ field|title }}: {{ error }}</li>
+                    {% endfor %}
+                {% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+
+        {% if is_edit %}
+        <!-- Edit mode: show order info as read-only header -->
+        <div style="background: rgba(192, 98, 47, 0.03); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 16px 20px; margin-bottom: 24px;">
+            <div class="flex items-center justify-between mb-8">
+                <span class="text-12 font-600 text-muted" style="text-transform: uppercase; letter-spacing: 0.5px;">Invoice</span>
+                <span class="text-14 font-600">{{ object.invoice_number }}</span>
+            </div>
+            <div class="flex items-center justify-between mb-8">
+                <span class="text-12 font-600 text-muted" style="text-transform: uppercase; letter-spacing: 0.5px;">Customer</span>
+                <span class="text-14 font-500">{{ object.customer.name }}</span>
+            </div>
+            <div class="flex items-center justify-between">
+                <span class="text-12 font-600 text-muted" style="text-transform: uppercase; letter-spacing: 0.5px;">Total</span>
+                <span class="text-14 font-600">₹{{ object.total_amount }}</span>
+            </div>
+        </div>
+        {% endif %}
+
+        <form method="post" class="form-grid">
+            {% csrf_token %}
+
+            {% if not is_edit %}
+            <!-- Create mode: customer selection -->
+            <div class="form-group full-width">
+                <div class="flex items-center justify-between" style="margin-bottom: 8px;">
+                    <label for="id_customer" class="form-label" style="margin-bottom: 0;">Customer *</label>
+                    <div class="flex items-center gap-12">
+                        <button type="button" onclick="window.location.reload()" class="text-12 font-500 text-muted hover-text-primary flex items-center gap-4" title="Refresh list after adding a new customer" style="background: none; border: none; cursor: pointer; padding: 0;">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 2v6h-6"></path><path d="M3 12a9 9 0 1 0 2.13-5.88L21 8"></path></svg>
+                            Refresh List
+                        </button>
+                        <a href="{% url 'customer:create' %}?_popup=1" target="_blank" onclick="window.open(this.href, 'newwindow', 'width=800,height=650,left=200,top=100'); return false;" class="text-12 font-500 text-accent flex items-center gap-4" style="text-decoration: none;">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                            New Customer
+                        </a>
+                    </div>
+                </div>
+                {{ form.customer }}
+            </div>
+            {% endif %}
+
+            {% if is_edit %}
+            <!-- Edit mode: status -->
+            <div class="form-group full-width">
+                <label for="id_status" class="form-label">Status</label>
+                {{ form.status }}
+            </div>
+            {% endif %}
+
+            <div class="form-group full-width">
+                <label for="id_notes" class="form-label">Notes</label>
+                {{ form.notes }}
+            </div>
+
+            <div class="full-width flex items-center gap-12" style="margin-top: 12px;">
+                <button type="submit" class="btn btn-filled-accent font-sans font-500 text-14 flex items-center gap-8">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                    {{ submit_label|default:"Save" }}
+                </button>
+                <a href="{% url 'order:list' %}" class="btn btn-outline-accent font-sans font-500 text-14">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function setCustomer(id, name) {
+        const select = document.getElementById('id_customer');
+        if (select) {
+            // Check if option already exists
+            let option = select.querySelector(`option[value="${id}"]`);
+            if (!option) {
+                option = document.createElement('option');
+                option.value = id;
+                option.text = name;
+                select.add(option);
+            }
+            select.value = id;
+            // Trigger change event if there are any listeners
+            const event = new Event('change');
+            select.dispatchEvent(event);
+        }
+    }
+</script>
+{% endblock %}

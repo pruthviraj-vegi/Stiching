@@ -1,0 +1,215 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Orders - The Bespoke Tailor{% endblock %}
+
+{% block extra_css %}
+<style>
+    .status-pill {
+        display: inline-flex;
+        align-items: center;
+        padding: 4px 12px;
+        border-radius: 20px;
+        font-size: 12px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.3px;
+    }
+    .status-draft      { background: #F5F5F5; color: #757575; }
+    .status-confirmed  { background: #E3F2FD; color: #1565C0; }
+    .status-completed  { background: #E8F5E9; color: #2E7D32; }
+    .status-delivered   { background: #F3E5F5; color: #7B1FA2; }
+    .status-cancelled  { background: #FFEBEE; color: #C62828; }
+
+    .filter-dropdown {
+        position: relative;
+        display: inline-block;
+    }
+    .filter-dropdown-btn {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 16px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: white;
+        font-size: 14px;
+        font-weight: 500;
+        color: var(--text);
+        cursor: pointer;
+        transition: all 0.2s ease;
+    }
+    .filter-dropdown-btn:hover {
+        background: var(--bg-secondary);
+    }
+    .filter-dropdown-menu {
+        display: none;
+        position: absolute;
+        right: 0;
+        top: 100%;
+        margin-top: 4px;
+        min-width: 160px;
+        background: white;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        z-index: 100;
+        overflow: hidden;
+    }
+    .filter-dropdown-menu.show {
+        display: block;
+    }
+    .filter-dropdown-item {
+        display: block;
+        padding: 10px 16px;
+        font-size: 14px;
+        color: var(--text);
+        text-decoration: none;
+        transition: background 0.15s ease;
+    }
+    .filter-dropdown-item:hover {
+        background: var(--bg-secondary);
+    }
+    .filter-dropdown-item.active {
+        background: var(--accent);
+        color: white;
+    }
+    .filter-label {
+        font-size: 12px;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+</style>
+{% endblock %}
+
+{% block utility_bar %}
+<div class="utility-bar flex items-center justify-between">
+    <div class="search-wrapper">
+        <div class="search-icon-wrapper">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-muted">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+        </div>
+        <input type="text" placeholder="Search orders..." class="search-input" />
+    </div>
+    <div class="breadcrumb text-14">
+        <a href="{% url 'base:home' %}">Home</a>
+        <span class="breadcrumb-slash text-muted">/</span>
+        <span class="active font-500">Orders</span>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="page-container">
+    <div class="card-container padded">
+        <div class="page-header">
+            <h2 class="font-serif page-title">All Orders</h2>
+            <div class="flex items-center gap-12">
+                <div class="filter-dropdown">
+                    <button type="button" class="filter-dropdown-btn" onclick="this.nextElementSibling.classList.toggle('show')">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
+                        </svg>
+                        <span>Filter</span>
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polyline points="6 9 12 15 18 9"></polyline>
+                        </svg>
+                    </button>
+                    <div class="filter-dropdown-menu">
+                        <span class="filter-label" style="display: block; padding: 8px 16px 4px;">Status</span>
+                        <a href="?status=all" class="filter-dropdown-item {% if current_status == 'all' %}active{% endif %}">All</a>
+                        <a href="?status=draft" class="filter-dropdown-item {% if current_status == 'draft' %}active{% endif %}">Draft</a>
+                        <a href="?status=confirmed" class="filter-dropdown-item {% if current_status == 'confirmed' %}active{% endif %}">Confirmed</a>
+                        <a href="?status=completed" class="filter-dropdown-item {% if current_status == 'completed' %}active{% endif %}">Completed</a>
+                        <a href="?status=delivered" class="filter-dropdown-item {% if current_status == 'delivered' %}active{% endif %}">Delivered</a>
+                        <a href="?status=cancelled" class="filter-dropdown-item {% if current_status == 'cancelled' %}active{% endif %}">Cancelled</a>
+                    </div>
+                </div>
+                <a href="{% url 'order:create' %}" class="btn btn-filled-accent font-sans font-500 text-14 flex items-center gap-8" style="text-decoration: none;">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                    New Order
+                </a>
+            </div>
+        </div>
+
+        {% if orders %}
+        <table class="text-14">
+            <thead>
+                <tr>
+                    <th>Invoice #</th>
+                    <th>Customer</th>
+                    <th>Status</th>
+                    <th>Items</th>
+                    <th>Total</th>
+                    <th>Date</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for order in orders %}
+                <tr>
+                    <td class="font-500">
+                        <a href="{% url 'order:detail' order.pk %}" style="color: inherit; text-decoration: none; border-bottom: 1px dashed var(--border);">
+                            {{ order.invoice_number }}
+                        </a>
+                    </td>
+                    <td>{{ order.customer.name }}</td>
+                    <td>
+                        <span class="status-pill status-{{ order.status }}">{{ order.get_status_display }}</span>
+                    </td>
+                    <td>
+                        <span class="pill text-12 {% if order.item_count > 0 %}pill-green{% else %}pill-gray{% endif %}">
+                            {{ order.item_count }} piece{{ order.item_count|pluralize }}
+                        </span>
+                    </td>
+                    <td class="font-500">₹{{ order.total_amount }}</td>
+                    <td class="text-muted">{{ order.order_date|date:"d M Y" }}</td>
+                    <td>
+                        <div class="flex gap-8">
+                            <a href="{% url 'order:detail' order.pk %}" class="icon-btn" title="View Order">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                            </a>
+                            <a href="{% url 'order:update' order.pk %}" class="icon-btn" title="Edit Order">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                            </a>
+                            <a href="{% url 'order:delete' order.pk %}" class="icon-btn" title="Delete Order">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                            </a>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <div class="pagination text-13 text-muted">
+            <span class="pagination-link">Previous</span>
+            <span class="pagination-link active">1</span>
+            <span class="pagination-link">Next</span>
+        </div>
+        {% else %}
+        <div class="text-center mt-32 mb-32">
+            <p class="text-muted mb-20">No orders found.</p>
+            <a href="{% url 'order:create' %}" class="btn btn-filled-accent font-sans font-500 text-14" style="text-decoration: none;">Create Your First Order</a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+{% endblock content %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('click', function(e) {
+    const dropdowns = document.querySelectorAll('.filter-dropdown-menu');
+    dropdowns.forEach(menu => {
+        if (!menu.contains(e.target) && !menu.previousElementSibling.contains(e.target)) {
+            menu.classList.remove('show');
+        }
+    });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.pyc
+
+# Virtual environment
+venv/
+
+# Environment variables
+.env
+
+# VS Code
+.vscode/
+
+# SQLite DB
+db.sqlite3
+
+# Logs
+*.log
+
+# Backup files
+*.sql
+*.gz
+*.sh
+*.md
+.claude/*
+references/*
+designs/

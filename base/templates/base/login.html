@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+
+{% block title %}Login - Stitchy{% endblock %}
+
+{% block content %}
+<div class="login-container">
+    <div class="login-card">
+        <div class="login-header">
+            <div class="login-logo">The Bespoke Tailor</div>
+            <p class="login-subtitle">Boutique Management System</p>
+        </div>
+
+        {% if form.errors %}
+        <div class="alert alert-error">
+            Invalid phone number or password. Please try again.
+        </div>
+        {% endif %}
+
+        {% if next %}
+        {% if user.is_authenticated %}
+        <div class="alert alert-error">
+            You don't have permission to access that page.
+        </div>
+        {% else %}
+        <div class="alert alert-error">
+            Please log in to see that page.
+        </div>
+        {% endif %}
+        {% endif %}
+
+        <form method="post" class="login-form flex-col gap-16">
+            {% csrf_token %}
+            <div class="form-group">
+                <label for="id_username" class="form-label">Phone Number</label>
+                {{ form.username }}
+            </div>
+            <div class="form-group">
+                <label for="id_password" class="form-label">Password</label>
+                {{ form.password }}
+            </div>
+            <div class="form-group form-group-inline">
+                {{ form.remember }}
+                <label for="id_remember" class="form-label-inline">Remember me</label>
+            </div>
+            <button type="submit" class="btn btn-filled-accent w-full text-14 mt-16">Sign In</button>
+            <input type="hidden" name="next" value="{{ next }}">
+        </form>
+
+        <div class="login-footer">
+            <a href="#">Forgot password?</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Users - The Bespoke Tailor{% endblock %}
+
+{% block utility_bar %}
+<div class="utility-bar flex items-center justify-between">
+    <div class="search-wrapper">
+        <div class="search-icon-wrapper">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-muted">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+        </div>
+        <input type="text" placeholder="Search users..." class="search-input" />
+    </div>
+    <div class="breadcrumb text-14">
+        <a href="{% url 'base:home' %}">Home</a>
+        <span class="breadcrumb-slash text-muted">/</span>
+        <span class="active font-500">Users</span>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="page-container">
+    <div class="card-container padded">
+        <div class="page-header">
+            <h2 class="font-serif page-title">All Users</h2>
+            <div class="flex items-center gap-12">
+                <a href="{% url 'user:create' %}" class="btn btn-filled-accent font-sans font-500 text-14 flex items-center gap-8" style="text-decoration: none;">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                    Add User
+                </a>
+            </div>
+        </div>
+
+        {% if users %}
+        <table class="text-14">
+            <thead>
+                <tr>
+                    <th>Profile ID</th>
+                    <th>Name</th>
+                    <th>Phone</th>
+                    <th>Address</th>
+                    <th>Roles</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for u in users %}
+                <tr>
+                    <td class="text-muted">{{ u.profile_id }}</td>
+                    <td class="font-500">{{ u.first_name }} {{ u.last_name }}</td>
+                    <td>{{ u.phone_number }}</td>
+                    <td>{{ u.address|default:"-" }}</td>
+                    <td>
+                        <div class="flex flex-wrap gap-4">
+                            {% for group in u.groups.all %}
+                            <span class="badge" style="font-size: 11px; padding: 2px 6px; border-radius: 4px;
+                                {% if group.name == 'cutting_masters' %}background: #e0f2fe; color: #0284c7;
+                                {% elif group.name == 'stitching_masters' %}background: #fce7f3; color: #db2777;
+                                {% elif group.name == 'maggam_masters' %}background: #fef3c7; color: #d97706;
+                                {% elif group.name == 'machine_masters' %}background: #e0e7ff; color: #4f46e5;
+                                {% elif group.name == 'service_workers' %}background: #dcfce7; color: #16a34a;
+                                {% else %}background: #f3f4f6; color: #6b7280;
+                                {% endif %}">{{ group.name|cut:"_masters"|cut:"_workers"|title }}</span>
+                            {% empty %}
+                            <span class="text-muted text-12">-</span>
+                            {% endfor %}
+                        </div>
+                    </td>
+                    <td>
+                        <div class="flex gap-8">
+                            <a href="{% url 'user:update' u.pk %}" class="icon-btn" title="Edit User">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                            </a>
+                            <a href="{% url 'user:delete' u.pk %}" class="icon-btn" title="Delete User">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                            </a>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        
+        <div class="pagination text-13 text-muted">
+            <span class="pagination-link">Previous</span>
+            <span class="pagination-link active">1</span>
+            <span class="pagination-link">Next</span>
+        </div>
+        {% else %}
+        <div class="text-center mt-32 mb-32">
+            <p class="text-muted mb-20">No users found.</p>
+            <a href="{% url 'user:create' %}" class="btn btn-filled-accent font-sans font-500 text-14" style="text-decoration: none;">Add Your First User</a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

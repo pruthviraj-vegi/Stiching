@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Order Receipt - {{ order.invoice_number }}</title>
+    <style>
+        /* 2-inch receipt (58mm) */
+        @page {
+            margin: 0;
+            size: 58mm auto;
+        }
+        body {
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 12px;
+            color: #000;
+            margin: 0;
+            padding: 20px 0;
+            line-height: 1.2;
+            background: #f4f4f5;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .content-wrapper {
+            background: #fff;
+            width: 48mm;
+            padding: 5mm;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            border-radius: 2px;
+        }
+        h1, h2, h3, h4, h5, h6, p {
+            margin: 0;
+            padding: 0;
+        }
+        .text-center { text-align: center; }
+        .text-right { text-align: right; }
+        .text-left { text-align: left; }
+        .font-bold { font-weight: bold; }
+        .border-bottom { border-bottom: 1px dashed #000; padding-bottom: 3px; margin-bottom: 3px; }
+        .border-top { border-top: 1px dashed #000; padding-top: 3px; margin-top: 3px; }
+        .mb-1 { margin-bottom: 3px; }
+        .mb-2 { margin-bottom: 6px; }
+        .mt-2 { margin-top: 6px; }
+        .mt-4 { margin-top: 12px; }
+        
+        .row { display: flex; justify-content: space-between; align-items: flex-start; }
+        .col-qty { width: 15%; text-align: left; }
+        .col-item { width: 55%; text-align: left; }
+        .col-price { width: 30%; text-align: right; }
+        
+        @media print {
+            .no-print { display: none !important; }
+            html, body { 
+                background: #fff !important; 
+                padding: 0 !important; 
+                margin: 0 !important; 
+                display: block !important;
+                width: 58mm !important;
+            }
+            .content-wrapper { 
+                padding: 2mm !important; 
+                margin: 0 !important;
+                width: 58mm !important; 
+                box-sizing: border-box !important; 
+                box-shadow: none !important; 
+                border-radius: 0 !important; 
+            }
+        }
+        .print-btn {
+            background: #2E7D32;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-family: sans-serif;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div class="no-print" style="margin-bottom: 15px; text-align: center; padding-top: 10px;">
+        <button onclick="window.print()" class="print-btn">Print Receipt</button>
+        <p style="font-family: sans-serif; font-size: 10px; color: #666; margin-top: 5px;">Configure printer to 58mm</p>
+    </div>
+
+    <div class="content-wrapper">
+        <div class="text-center mb-2 font-bold" style="font-size: 14px;">
+            Perfect Fit
+        </div>
+        <div class="text-center mb-2">
+            <p>Main Road Hunsagi</p>
+            <p>Yadgir District 585215</p>
+            <p>Ph: +91 9448215140</p>
+        </div>
+
+        <div class="border-bottom"></div>
+
+        <div class="mb-2 mt-2" style="font-size: 11px;">
+            <p><strong>Inv No:</strong> {{ order.invoice_number }}</p>
+            <p><strong>Date:</strong> {{ order.order_date|date:"d-m-Y" }}</p>
+            <p><strong>Cust:</strong> {{ order.customer.name }}</p>
+            <p><strong>Ph:</strong> {{ order.customer.phone_number }}</p>
+        </div>
+
+        <div class="border-bottom"></div>
+
+        <div class="row font-bold mb-1 mt-2">
+            <div class="col-qty">Q</div>
+            <div class="col-item">Item</div>
+            <div class="col-price">Amt</div>
+        </div>
+
+        <div class="border-bottom"></div>
+
+        <div class="mt-2 mb-2">
+            {% for item in items %}
+            <div class="row mb-1">
+                <div class="col-qty">1</div>
+                <div class="col-item">
+                    {{ item.garment_type.name|truncatechars:12 }}
+                    <br><small style="font-size: 10px; color: #333;">{{ item.item_number }}</small>
+                </div>
+                <div class="col-price">{{ item.final_price }}</div>
+            </div>
+            {% endfor %}
+
+            {% for service in services %}
+            <div class="row mb-1">
+                <div class="col-qty">{{ service.quantity }}</div>
+                <div class="col-item">
+                    {{ service.service_type.name|truncatechars:12 }}
+                </div>
+                <div class="col-price">{{ service.total_price }}</div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <div class="border-top"></div>
+
+        <div class="row font-bold mt-2 mb-2" style="font-size: 13px;">
+            <div style="width: 50%;" class="text-left">TOTAL</div>
+            <div style="width: 50%;" class="text-right">₹{{ order.total_amount }}</div>
+        </div>
+
+        <div class="border-top"></div>
+
+        <div class="text-center mt-4 font-bold">
+            <p>Thank You!</p>
+            <p>Visit Again</p>
+        </div>
+        
+        <!-- Receipt End Marker -->
+        <div style="height: 10mm;"></div>
+    </div>
+</body>
+</html>

@@ -1,0 +1,386 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{{ order.invoice_number }} - The Bespoke Tailor{% endblock %}
+
+{% block extra_css %}
+<style>
+
+    .order-meta {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+    }
+    .grid-layout {
+        display: grid;
+        grid-template-columns: 2fr 1fr;
+        gap: 24px;
+        align-items: start;
+    }
+    @media (max-width: 900px) {
+        .grid-layout { grid-template-columns: 1fr; }
+    }
+    .meta-item { display: flex; flex-direction: column; gap: 4px; }
+    .meta-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted-text); }
+    .meta-value { font-size: 14px; font-weight: 500; color: #111; }
+
+    .status-pill {
+        display: inline-flex; align-items: center;
+        padding: 4px 12px; border-radius: 20px;
+        font-size: 12px; font-weight: 600;
+        text-transform: uppercase; letter-spacing: 0.3px;
+    }
+    .status-draft      { background: #F5F5F5; color: #757575; }
+    .status-confirmed  { background: #E3F2FD; color: #1565C0; }
+    .status-completed  { background: #E8F5E9; color: #2E7D32; }
+    .status-delivered   { background: #F3E5F5; color: #7B1FA2; }
+    .status-cancelled  { background: #FFEBEE; color: #C62828; }
+
+    .item-status-pending    { background: #FFF3E0; color: #E65100; }
+    .item-status-cutting    { background: #E3F2FD; color: #1565C0; }
+    .item-status-stitching  { background: #E8EAF6; color: #283593; }
+    .item-status-design_work { background: #F3E5F5; color: #7B1FA2; }
+    .item-status-ready      { background: #E8F5E9; color: #2E7D32; }
+    .item-status-delivered  { background: #F5F5F5; color: #757575; }
+
+    .section-card {
+        background: var(--card-bg);
+        border-radius: var(--radius-lg);
+        box-shadow: var(--shadow);
+        margin-bottom: 24px;
+        overflow: hidden;
+    }
+    .section-header {
+        display: flex; align-items: center; justify-content: space-between;
+        padding: 16px 24px;
+        border-bottom: 1px solid var(--border);
+        background: rgba(0, 0, 0, 0.015);
+    }
+    .section-body { padding: 24px; }
+
+    .item-card {
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+        padding: 16px 20px;
+        margin-bottom: 12px;
+        display: flex;
+        align-items: center;
+        gap: 20px;
+        transition: all 0.15s ease;
+    }
+    .item-card:hover {
+        border-color: var(--accent);
+        box-shadow: 0 2px 8px rgba(192, 98, 47, 0.08);
+    }
+    .item-card:last-child { margin-bottom: 0; }
+    .item-info { flex: 1; }
+    .item-garment { font-weight: 600; font-size: 15px; color: #111; }
+    .item-details { font-size: 13px; color: var(--muted-text); margin-top: 4px; }
+    .item-price { font-weight: 600; font-size: 15px; color: #111; text-align: right; min-width: 80px; }
+    .item-actions { display: flex; gap: 6px; }
+</style>
+{% endblock %}
+
+{% block utility_bar %}
+<div class="utility-bar flex items-center justify-between">
+    <div class="breadcrumb text-14">
+        <a href="{% url 'base:home' %}">Home</a>
+        <span class="breadcrumb-slash text-muted">/</span>
+        <a href="{% url 'order:list' %}">Orders</a>
+        <span class="breadcrumb-slash text-muted">/</span>
+        <span class="active font-500">{{ order.invoice_number }}</span>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="page-container">
+
+
+    <div class="grid-layout">
+        <div class="left-col">
+
+
+    <!-- ═══ Order Items ═══ -->
+    <div class="section-card">
+        <div class="section-header">
+            <h3 class="font-serif text-18 font-600" style="margin: 0;">
+                Order Items
+                <span class="text-13 text-muted font-400">({{ items|length }})</span>
+            </h3>
+            {% if order.status == 'draft' %}
+            <a href="{% url 'order:item_add' order.pk %}" class="btn btn-filled-accent font-sans font-500 text-13 flex items-center gap-6" style="text-decoration: none;">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                Add Item
+            </a>
+            {% endif %}
+        </div>
+
+        <div class="section-body">
+            {% if items %}
+                {% for item in items %}
+                <div class="item-card" style="display: flex; flex-direction: column; align-items: stretch; gap: 12px;">
+                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 20px;">
+                        <div class="item-info">
+                            <div class="item-garment" style="display: flex; align-items: center; gap: 8px;">
+                                <span style="font-family: monospace; color: var(--accent); font-weight: 600; font-size: 14px;">{{ item.item_number }}</span>
+                                <span style="color: #e0e0e0; font-size: 12px;">|</span>
+                                {{ item.garment_type.name }}
+                                <span class="status-pill item-status-{{ item.overall_status }}" style="font-size: 10px; padding: 2px 6px;">{{ item.overall_status_display }}</span>
+                                {% if item.is_urgent %}<span style="font-size: 10px; font-weight: 700; color: #C62828; padding: 2px 6px; background: #FFEBEE; border-radius: 4px;">URGENT</span>{% endif %}
+                            </div>
+                            <div class="item-details" style="display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 8px;">
+                                {% if item.current_stage %}
+                                    <span><strong>Stage:</strong> {{ item.current_stage.name }}</span>
+                                {% endif %}
+                                <span><strong>Delivery:</strong> {{ item.delivery_date|date:"d M y"|default:"-" }}</span>
+                                {% if item.trial_date %}<span><strong>Trial:</strong> {{ item.trial_date|date:"d M y" }}</span>{% endif %}
+                                {% if item.function_date %}<span><strong>Function:</strong> {{ item.function_date|date:"d M y" }}</span>{% endif %}
+                                
+                                <span style="display: flex; align-items: center; gap: 4px;">
+                                    <strong>Sample:</strong> 
+                                    {% if item.is_sample_given %}
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#2E7D32" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg> Given
+                                        {% if item.sample_image %}
+                                        <a href="{{ item.sample_image.url }}" target="_blank" style="margin-left: 4px; color: var(--accent);" title="View Sample Image"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg></a>
+                                        {% endif %}
+                                    {% else %}
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#C62828" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg> Not Given
+                                    {% endif %}
+                                </span>
+                            </div>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 20px;">
+                            <div class="item-price">₹{{ item.final_price }}</div>
+                            <div class="item-actions">
+                                <a href="{% url 'order:item_detail' order.pk item.pk %}" class="icon-btn" title="View Item">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                                </a>
+                                {% if order.status == 'draft' and not item.is_delivered %}
+                                <a href="{% url 'order:item_update' order.pk item.pk %}" class="icon-btn" title="Edit Item">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                                </a>
+                                <a href="{% url 'order:item_delete' order.pk item.pk %}" class="icon-btn" title="Remove Item">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                                </a>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+
+                    {% if item.cloth_image or item.design_images.all or item.voice_note or item.sample_image or item.design_work.design_image %}
+                    <div style="padding-top: 12px; border-top: 1px dashed var(--border); display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end;">
+                        {% if item.sample_image %}
+                        <div style="display: flex; flex-direction: column; gap: 4px;">
+                            <span style="font-size: 11px; color: var(--muted-text);">Sample</span>
+                            <a href="{{ item.sample_image.url }}" target="_blank"><img src="{{ item.sample_image.url }}" style="height: 40px; width: 40px; object-fit: cover; border-radius: 4px; border: 1px solid var(--border);" alt="Sample"></a>
+                        </div>
+                        {% endif %}
+                        {% if item.cloth_image %}
+                        <div style="display: flex; flex-direction: column; gap: 4px;">
+                            <span style="font-size: 11px; color: var(--muted-text);">Cloth</span>
+                            <a href="{{ item.cloth_image.url }}" target="_blank"><img src="{{ item.cloth_image.url }}" style="height: 40px; width: 40px; object-fit: cover; border-radius: 4px; border: 1px solid var(--border);" alt="Cloth"></a>
+                        </div>
+                        {% endif %}
+                        {% if item.design_work.design_image %}
+                        <div style="display: flex; flex-direction: column; gap: 4px;">
+                            <span style="font-size: 11px; color: var(--muted-text);">{{ item.design_work.get_work_type_display }}</span>
+                            <a href="{{ item.design_work.design_image.url }}" target="_blank"><img src="{{ item.design_work.design_image.url }}" style="height: 40px; width: 40px; object-fit: cover; border-radius: 4px; border: 1px solid var(--border);" alt="{{ item.design_work.get_work_type_display }}"></a>
+                        </div>
+                        {% endif %}
+                        {% if item.design_images.all %}
+                        <div style="display: flex; flex-direction: column; gap: 4px;">
+                            <span style="font-size: 11px; color: var(--muted-text);">Reference Images</span>
+                            <div style="display: flex; gap: 4px;">
+                                {% for img in item.design_images.all %}
+                                <a href="{{ img.image.url }}" target="_blank"><img src="{{ img.image.url }}" style="height: 40px; width: 40px; object-fit: cover; border-radius: 4px; border: 1px solid var(--border);" alt="Design"></a>
+                                {% endfor %}
+                            </div>
+                        </div>
+                        {% endif %}
+                        {% if item.voice_note %}
+                        <div style="display: flex; flex-direction: column; gap: 4px; margin-left: auto;">
+                            <span style="font-size: 11px; color: var(--muted-text);">Voice Note</span>
+                            <audio controls style="height: 32px; max-width: 200px;">
+                                <source src="{{ item.voice_note.url }}" type="audio/mpeg">
+                                Your browser does not support the audio element.
+                            </audio>
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            {% else %}
+                <div style="padding: 32px 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;">
+                    <p class="text-muted mb-12">No items added yet.</p>
+                    {% if order.status == 'draft' %}
+                    <a href="{% url 'order:item_add' order.pk %}" class="btn btn-filled-accent font-sans font-500 text-14" style="text-decoration: none;">Add First Item</a>
+                    {% endif %}
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- ═══ Order Services ═══ -->
+    <div class="section-card">
+        <div class="section-header">
+            <h3 class="font-serif text-18 font-600" style="margin: 0;">
+                Order Services
+                <span class="text-13 text-muted font-400">({{ services|length }})</span>
+            </h3>
+            {% if order.status == 'draft' %}
+            <a href="{% url 'order:service_add' order.pk %}" class="btn btn-outline-accent font-sans font-500 text-13 flex items-center gap-6" style="text-decoration: none;">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                Add Service
+            </a>
+            {% endif %}
+        </div>
+
+        <div class="section-body">
+            {% if services %}
+                {% for service in services %}
+                <div class="item-card" style="display: flex; flex-direction: column; align-items: stretch; gap: 12px;">
+                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 20px;">
+                        <div class="item-info">
+                            <div class="item-garment" style="display: flex; align-items: center; gap: 8px;">
+                                {{ service.service_type.name }}
+                                {% if service.is_completed %}
+                                <span class="status-pill status-completed" style="font-size: 10px; padding: 2px 6px;">COMPLETED</span>
+                                {% else %}
+                                <span class="status-pill status-draft" style="font-size: 10px; padding: 2px 6px;">PENDING</span>
+                                {% endif %}
+                            </div>
+                            <div class="item-details" style="display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 8px;">
+                                <span><strong>Qty:</strong> {{ service.quantity }}</span>
+                                <span><strong>Unit Price:</strong> ₹{{ service.unit_price }}</span>
+                                {% if service.delivery_date %}
+                                <span><strong>Delivery:</strong> {{ service.delivery_date|date:"d M y" }}</span>
+                                {% endif %}
+                                {% if service.notes %}
+                                <span><strong>Notes:</strong> {{ service.notes }}</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 20px;">
+                            <div class="item-price">₹{{ service.total_price }}</div>
+                            <div class="item-actions">
+                                {% if not service.is_completed %}
+                                <form method="post" action="{% url 'order:service_complete' order.pk service.pk %}" style="margin:0;">
+                                    {% csrf_token %}
+                                    <button type="submit" class="icon-btn" title="Mark Completed" style="background:none; border:none; padding:4px; cursor:pointer;">
+                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#2E7D32" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                                    </button>
+                                </form>
+                                {% endif %}
+                                {% if order.status == 'draft' and not service.is_completed %}
+                                <a href="{% url 'order:service_update' order.pk service.pk %}" class="icon-btn" title="Edit Service">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                                </a>
+                                <a href="{% url 'order:service_delete' order.pk service.pk %}" class="icon-btn" title="Remove Service">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                                </a>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    {% if service.voice_note %}
+                    <div style="padding-top: 12px; border-top: 1px dashed var(--border); display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end;">
+                        <div style="display: flex; flex-direction: column; gap: 4px;">
+                            <span style="font-size: 11px; color: var(--muted-text);">Voice Note</span>
+                            <audio controls style="height: 32px; max-width: 200px;">
+                                <source src="{{ service.voice_note.url }}" type="audio/mpeg">
+                            </audio>
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            {% else %}
+                <div style="padding: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;">
+                    <p class="text-muted mb-12" style="margin: 0;">No services added yet.</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+    </div>
+
+    <!-- ═══ Right Column: Order Meta Details ═══ -->
+    <div class="right-col">
+        {% if order.status == 'draft' %}
+        <div class="section-card" style="background: #E8F5E9; border: 1px solid #C8E6C9;">
+            <div class="section-body" style="padding: 20px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center;">
+                <h3 class="font-serif text-16 font-600" style="margin: 0; color: #2E7D32;">Ready to Proceed?</h3>
+                <p class="text-13" style="margin: 0; color: #388E3C;">Confirm this order to start processing and assigning work.</p>
+                <form method="post" action="{% url 'order:confirm' order.pk %}" style="width: 100%; margin: 0;">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-filled-accent font-sans font-600 text-14" style="width: 100%; background: #2E7D32; border-color: #2E7D32; justify-content: center;">✓ Confirm Order</button>
+                </form>
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="section-card">
+            <div class="section-header">
+                <h3 class="font-serif text-16 font-600" style="margin: 0;">Order Details</h3>
+                <div class="flex items-center gap-6">
+                    <a href="{% url 'report:order_report' order.pk %}" target="_blank" class="btn btn-outline-accent font-sans font-500 text-12 flex items-center gap-4" style="text-decoration: none; padding: 4px 10px;">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+                        Print
+                    </a>
+                    <a href="{% url 'order:update' order.pk %}" class="btn btn-outline-accent font-sans font-500 text-12 flex items-center gap-4" style="text-decoration: none; padding: 4px 10px;">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                        Edit
+                    </a>
+                    <a href="{% url 'order:list' %}" class="btn btn-outline-accent font-sans font-500 text-12" style="text-decoration: none; padding: 4px 10px;">← Back</a>
+                </div>
+            </div>
+            <div class="section-body">
+                <div style="margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px dashed var(--border);">
+                    <div class="flex items-center justify-between" style="margin-bottom: 6px;">
+                        <h2 class="font-serif text-22 font-600" style="margin: 0; color: var(--accent);">{{ order.invoice_number }}</h2>
+                        <span class="status-pill status-{{ order.status }}">{{ order.get_status_display }}</span>
+                    </div>
+                    <p class="text-14 text-muted" style="margin: 0; display: flex; flex-direction: column; gap: 2px;">
+                        <span style="font-weight: 500; color: #111;">{{ order.customer.name }}</span>
+                        <span>{{ order.customer.phone_number }}</span>
+                    </p>
+                </div>
+
+                <div class="order-meta">
+                    <div class="meta-item">
+                        <span class="meta-label">Order Date</span>
+                        <span class="meta-value">{{ order.order_date|date:"d M Y" }}</span>
+                    </div>
+                    <div class="meta-item">
+                        <span class="meta-label">Total Amount</span>
+                        <span class="meta-value" style="color: var(--accent); font-weight: 700; font-size: 18px;">₹{{ order.total_amount }}</span>
+                    </div>
+                    <div class="meta-item">
+                        <span class="meta-label">Created By</span>
+                        <span class="meta-value">
+                            {% if order.created_by %}
+                                {{ order.created_by.first_name|default:order.created_by.phone_number }}
+                            {% else %}
+                                —
+                            {% endif %}
+                        </span>
+                    </div>
+                    <div class="meta-item">
+                        <span class="meta-label">Created</span>
+                        <span class="meta-value">{{ order.created_at|date:"d M Y, h:i A" }}</span>
+                    </div>
+                    {% if order.notes %}
+                    <div class="meta-item">
+                        <span class="meta-label">Notes</span>
+                        <span class="meta-value" style="font-weight: 400; padding: 10px; background: #fafafa; border: 1px solid var(--border); border-radius: 6px;">{{ order.notes }}</span>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+</div>
+{% endblock %}

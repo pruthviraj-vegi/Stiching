@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Customer Created</title>
+</head>
+<body>
+    <script>
+        if (window.opener && window.opener.setCustomer) {
+            window.opener.setCustomer("{{ customer_id }}", "{{ customer_name|escapejs }}");
+            window.close();
+        } else {
+            document.write("Customer created successfully. You can close this window.");
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,585 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{{ item.item_number }} Detail - The Bespoke Tailor{% endblock %}
+
+{% block extra_css %}
+<style>
+    .item-header-card {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        padding: 24px;
+        background: rgba(192, 98, 47, 0.03);
+        border-bottom: 1px solid var(--border);
+        border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    }
+
+    .status-pill {
+        display: inline-flex; align-items: center;
+        padding: 4px 12px; border-radius: 20px;
+        font-size: 12px; font-weight: 600;
+        text-transform: uppercase; letter-spacing: 0.3px;
+    }
+    .status-pending     { background: #FFF3E0; color: #E65100; }
+    .status-cutting     { background: #E3F2FD; color: #1565C0; }
+    .status-stitching   { background: #E8EAF6; color: #283593; }
+    .status-design_work { background: #F3E5F5; color: #7B1FA2; }
+    .status-ready       { background: #E8F5E9; color: #2E7D32; }
+    .status-delivered   { background: #F5F5F5; color: #757575; }
+
+    .section-card {
+        background: var(--card-bg);
+        border-radius: var(--radius-lg);
+        box-shadow: var(--shadow);
+        margin-bottom: 24px;
+        overflow: hidden;
+    }
+    .section-header {
+        display: flex; align-items: center; justify-content: space-between;
+        padding: 16px 24px;
+        border-bottom: 1px solid var(--border);
+        background: rgba(0, 0, 0, 0.015);
+    }
+    .section-body { padding: 24px; }
+
+    .grid-layout {
+        display: grid;
+        grid-template-columns: 2fr 1fr;
+        gap: 24px;
+        align-items: start;
+    }
+    .grid-layout.full-width {
+        grid-template-columns: 1fr;
+    }
+
+    .detail-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+        gap: 16px;
+    }
+
+    .meta-item { display: flex; flex-direction: column; gap: 4px; }
+    .meta-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted-text); }
+    .meta-value { font-size: 14px; font-weight: 500; color: #111; }
+
+    .measurements-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+        gap: 12px;
+    }
+
+    .measurement-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 10px 14px;
+        background: #fcfcfc;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+    }
+    .m-label { font-size: 13px; color: var(--muted-text); }
+    .m-val { font-size: 14px; font-weight: 600; color: var(--accent); }
+
+    .media-gallery {
+        display: flex;
+        gap: 16px;
+        overflow-x: auto;
+        padding-bottom: 8px;
+    }
+    .media-card {
+        flex: 0 0 auto;
+        width: 180px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+        padding: 12px;
+        text-align: center;
+        background: #fafafa;
+        display: flex;
+        flex-direction: column;
+    }
+    .media-card img {
+        width: 100%;
+        height: 160px;
+        object-fit: cover;
+        border-radius: 8px;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        cursor: pointer;
+        transition: transform 0.2s ease;
+        margin-top: 8px;
+    }
+    .media-card img:hover {
+        transform: scale(1.02);
+    }
+    .media-label {
+        display: block;
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        color: var(--muted-text);
+        text-align: center;
+    }
+    
+    .addon-row {
+        display: flex;
+        justify-content: space-between;
+        padding: 8px 0;
+        border-bottom: 1px dashed var(--border);
+        font-size: 14px;
+    }
+    .addon-row:last-child {
+        border-bottom: none;
+    }
+
+    /* ── Workflow Tracker ── */
+    .workflow-tracker {
+        display: flex;
+        align-items: flex-start;
+        gap: 0;
+        padding: 24px;
+        overflow-x: auto;
+    }
+    .wf-step {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        position: relative;
+        min-width: 100px;
+    }
+    .wf-step:not(:last-child)::after {
+        content: '';
+        position: absolute;
+        top: 18px;
+        left: calc(50% + 20px);
+        width: calc(100% - 40px);
+        height: 3px;
+        background: var(--border);
+        z-index: 0;
+    }
+    .wf-step.completed:not(:last-child)::after {
+        background: #4CAF50;
+    }
+    .wf-step.active:not(:last-child)::after {
+        background: linear-gradient(90deg, #1565C0 50%, var(--border) 50%);
+    }
+    .wf-dot {
+        width: 36px; height: 36px;
+        border-radius: 50%;
+        display: flex; align-items: center; justify-content: center;
+        font-size: 14px; font-weight: 700;
+        z-index: 1;
+        border: 3px solid var(--border);
+        background: #fff;
+        color: var(--muted-text);
+        transition: all 0.3s ease;
+    }
+    .wf-step.completed .wf-dot {
+        background: #4CAF50;
+        border-color: #4CAF50;
+        color: #fff;
+    }
+    .wf-step.active .wf-dot {
+        background: #1565C0;
+        border-color: #1565C0;
+        color: #fff;
+        box-shadow: 0 0 0 4px rgba(21, 101, 192, 0.15);
+    }
+    .wf-label {
+        margin-top: 8px;
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+        color: var(--muted-text);
+        text-align: center;
+    }
+    .wf-step.completed .wf-label { color: #2E7D32; }
+    .wf-step.active .wf-label { color: #1565C0; }
+    .wf-info {
+        margin-top: 4px;
+        font-size: 12px;
+        color: #555;
+        text-align: center;
+        max-width: 120px;
+    }
+    .wf-action {
+        margin-top: 8px;
+    }
+    .wf-action .btn-assign {
+        font-size: 11px;
+        padding: 4px 12px;
+        border-radius: 16px;
+        border: 1.5px solid #1565C0;
+        color: #1565C0;
+        background: #fff;
+        cursor: pointer;
+        font-weight: 600;
+        transition: all 0.2s ease;
+    }
+    .wf-action .btn-assign:hover {
+        background: #1565C0;
+        color: #fff;
+    }
+
+    @media (max-width: 900px) {
+        .grid-layout { grid-template-columns: 1fr; }
+    }
+</style>
+{% endblock %}
+
+{% block utility_bar %}
+<div class="utility-bar flex items-center justify-between">
+    <div class="breadcrumb text-14">
+        <a href="{% url 'base:home' %}">Home</a>
+        <span class="breadcrumb-slash text-muted">/</span>
+        <a href="{% url 'order:list' %}">Orders</a>
+        <span class="breadcrumb-slash text-muted">/</span>
+        <a href="{% url 'order:detail' order.pk %}">{{ order.invoice_number }}</a>
+        <span class="breadcrumb-slash text-muted">/</span>
+        <span class="active font-500">{{ item.item_number }}</span>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="page-container">
+
+    <!-- Header Section -->
+    <div class="section-card">
+        <div class="item-header-card">
+            <div>
+                <h2 class="font-serif text-24 font-600" style="margin: 0 0 6px 0;">
+                    <span style="color: var(--accent); font-family: monospace;">{{ item.item_number }}</span>
+                    <span style="color: #ccc; margin: 0 8px;">|</span>
+                    {{ item.garment_type.name }}
+                </h2>
+                <p class="text-14 text-muted" style="margin: 0;">For Order {{ order.invoice_number }} ({{ order.customer.name }})</p>
+            </div>
+            <div class="flex items-center gap-8">
+                {% if item.is_urgent %}
+                <span style="font-size: 11px; font-weight: 700; color: #C62828; padding: 4px 10px; background: #FFEBEE; border-radius: 4px;">URGENT</span>
+                {% endif %}
+                <span class="status-pill status-{{ item.overall_status }}">{{ item.overall_status_display }}</span>
+                {% if order.status == 'draft' and not item.is_delivered %}
+                {% if perms.order.change_order or user.is_superuser %}
+                <a href="{% url 'order:item_update' order.pk item.pk %}" class="btn btn-outline-accent font-sans font-500 text-13 flex items-center gap-6" style="text-decoration: none;">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                    Edit
+                </a>
+                {% endif %}
+                {% endif %}
+                <a href="{% url 'report:item_report' item.pk %}" target="_blank" class="btn btn-outline-accent font-sans font-500 text-13 flex items-center gap-6" style="text-decoration: none;">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+                    Print Measurements
+                </a>
+                <a href="{% url 'order:detail' order.pk %}" class="btn btn-outline-accent font-sans font-500 text-13" style="text-decoration: none;">← Back</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── Workflow Tracking (Dynamic) ── -->
+    {% if user.is_superuser %}
+    <div class="section-card">
+        <div class="section-header">
+            <h3 class="font-serif text-16 font-600" style="margin: 0;">Workflow Tracking</h3>
+            {% if item.workflow %}
+            <span class="text-12 text-muted">{{ item.workflow.name }}</span>
+            {% endif %}
+        </div>
+        <div class="workflow-tracker">
+            {% if workflow_stages %}
+                {% for ws in workflow_stages %}
+                {% with stage=ws.stage step_num=forloop.counter %}
+                    {# Determine step state #}
+                    {% if item.current_stage.order > stage.order or item.is_delivered %}
+                        {% with step_state="completed" %}
+                        {% include "order/order_item/_wf_step.html" %}
+                        {% endwith %}
+                    {% elif item.current_stage == stage %}
+                        {% with step_state="active" %}
+                        {% include "order/order_item/_wf_step.html" %}
+                        {% endwith %}
+                    {% else %}
+                        {% with step_state="" %}
+                        {% include "order/order_item/_wf_step.html" %}
+                        {% endwith %}
+                    {% endif %}
+                {% endwith %}
+                {% endfor %}
+            {% else %}
+                <p class="text-14 text-muted" style="padding: 16px; text-align: center; width: 100%;">
+                    No workflow assigned to this item. Assign a workflow to start tracking.
+                </p>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+
+    {% if item.sample_image or item.cloth_image or design_work or item.design_images.all or item.is_sample_given %}
+    <div class="section-card">
+        <div class="section-header">
+            <h3 class="font-serif text-16 font-600" style="margin: 0;">Reference Media</h3>
+        </div>
+        <div class="section-body" style="padding: 16px 24px;">
+            <div class="media-gallery">
+                {% if item.sample_image %}
+                <div class="media-card">
+                    <span class="media-label">Sample {% if item.is_sample_given %}(Given){% endif %}</span>
+                    <a href="{{ item.sample_image.url }}" target="_blank">
+                        <img src="{{ item.sample_image.url }}" alt="Sample Image">
+                    </a>
+                </div>
+                {% elif item.is_sample_given %}
+                <div class="media-card" style="justify-content: center;">
+                    <span class="media-label">Customer Sample</span>
+                    <span class="text-13" style="color: #2E7D32; font-weight: 500; margin-top: 8px;">✓ Given (No Image)</span>
+                </div>
+                {% endif %}
+
+                {% if item.cloth_image %}
+                <div class="media-card">
+                    <span class="media-label">Cloth Material</span>
+                    <a href="{{ item.cloth_image.url }}" target="_blank">
+                        <img src="{{ item.cloth_image.url }}" alt="Cloth Image">
+                    </a>
+                </div>
+                {% endif %}
+
+                {% if design_work %}
+                <div class="media-card" style="border-color: #e1bee7; background: #fdfafc;">
+                    <span class="media-label" style="color: #7B1FA2;">{{ design_work.get_work_type_display }}</span>
+                    {% if design_work.design_image %}
+                    <a href="{{ design_work.design_image.url }}" target="_blank">
+                        <img src="{{ design_work.design_image.url }}" alt="Design Work Image" style="border: 2px solid #f3e5f5;">
+                    </a>
+                    {% else %}
+                    <p class="text-12 text-muted" style="margin-top: 8px;">No image uploaded.</p>
+                    {% endif %}
+                </div>
+                {% endif %}
+
+                {% if item.design_images.all %}
+                    {% for img in item.design_images.all %}
+                    <div class="media-card">
+                        <span class="media-label">Design Ref {{ forloop.counter }}</span>
+                        <a href="{{ img.image.url }}" target="_blank">
+                            <img src="{{ img.image.url }}" alt="Design Reference">
+                        </a>
+                    </div>
+                    {% endfor %}
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="grid-layout {% if not user.is_superuser %}full-width{% endif %}">
+        <!-- Left Column: Details, Measurements, Notes -->
+        <div class="left-col">
+            
+            <!-- Core Details -->
+            <div class="section-card">
+                <div class="section-header">
+                    <h3 class="font-serif text-16 font-600" style="margin: 0;">Item Details & Schedule</h3>
+                </div>
+                <div class="section-body">
+                    <div class="detail-grid">
+                        {% for h in stage_history %}
+                        {% if h.assigned_to %}
+                        <div class="meta-item">
+                            <span class="meta-label">{{ h.stage.name }} Master</span>
+                            <span class="meta-value">
+                                {{ h.assigned_to.first_name|default:h.assigned_to.phone_number }}
+                                {% if h.completed_at %}
+                                <span style="color: #4CAF50; font-size: 11px;">✓</span>
+                                {% endif %}
+                            </span>
+                        </div>
+                        {% endif %}
+                        {% empty %}
+                        <div class="meta-item">
+                            <span class="meta-label">Assignments</span>
+                            <span class="meta-value text-muted">No assignments yet</span>
+                        </div>
+                        {% endfor %}
+                        {% if design_work %}
+                        <div class="meta-item">
+                            <span class="meta-label">Work Type</span>
+                            <span class="meta-value" style="color: #7B1FA2; font-weight: 600;">{{ design_work.get_work_type_display }}</span>
+                        </div>
+                        {% endif %}
+                        <div class="meta-item">
+                            <span class="meta-label">Delivery Date</span>
+                            <span class="meta-value">{{ item.delivery_date|date:"d M Y"|default:"—" }}</span>
+                        </div>
+                        <div class="meta-item">
+                            <span class="meta-label">Trial Date</span>
+                            <span class="meta-value">{{ item.trial_date|date:"d M Y"|default:"—" }}</span>
+                        </div>
+                        <div class="meta-item">
+                            <span class="meta-label">Function Date</span>
+                            <span class="meta-value">{{ item.function_date|date:"d M Y"|default:"—" }}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Measurements -->
+            <div class="section-card">
+                <div class="section-header">
+                    <div>
+                        <h3 class="font-serif text-16 font-600" style="margin: 0; display: inline-block; margin-right: 12px;">Measurements</h3>
+                        {% if item.base_measurement %}
+                        <span class="text-13 text-muted">Profile: <strong>{{ item.base_measurement.label }}</strong></span>
+                        {% else %}
+                        <span class="text-13 text-muted">No measurements linked</span>
+                        {% endif %}
+                    </div>
+                    {% if item.base_measurement %}
+                    <a href="{% url 'report:item_report' item.pk %}" target="_blank" class="btn btn-outline-accent font-sans font-500 text-13 flex items-center gap-6" style="text-decoration: none; padding: 4px 12px;">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+                        Print
+                    </a>
+                    {% endif %}
+                </div>
+                <div class="section-body">
+                    {% if item.base_measurement and item.base_measurement.values.all %}
+                        <div class="measurements-grid">
+                            {% for m_val in item.base_measurement.values.all %}
+                            <div class="measurement-item">
+                                <span class="m-label">{{ m_val.field.display_label }}</span>
+                                <span class="m-val">{{ m_val.value }} <small style="color:var(--muted-text); font-weight:normal; font-size:10px;">in</small></span>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <p class="text-muted text-14" style="margin: 0; text-align: center; padding: 20px 0;">
+                            No measurements recorded for this item.
+                        </p>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Notes & Instructions -->
+            <div class="section-card">
+                <div class="section-header">
+                    <h3 class="font-serif text-16 font-600" style="margin: 0;">Instructions & Notes</h3>
+                </div>
+                <div class="section-body">
+                    {% if item.style_notes or item.special_notes or item.voice_note %}
+                        {% if item.style_notes %}
+                        <div class="mb-20">
+                            <span class="meta-label" style="display:block; margin-bottom:6px;">Style Notes</span>
+                            <p class="text-14" style="margin: 0; background: #fafafa; padding: 12px; border-radius: 6px; border: 1px solid var(--border);">{{ item.style_notes }}</p>
+                        </div>
+                        {% endif %}
+                        
+                        {% if item.special_notes %}
+                        <div class="mb-20">
+                            <span class="meta-label" style="display:block; margin-bottom:6px;">Tailor Special Instructions</span>
+                            <p class="text-14" style="margin: 0; background: #fff8e1; color: #f57f17; padding: 12px; border-radius: 6px; border: 1px solid #ffe082;">{{ item.special_notes }}</p>
+                        </div>
+                        {% endif %}
+
+                        {% if item.voice_note %}
+                        <div>
+                            <span class="meta-label" style="display:block; margin-bottom:6px;">Voice Instructions</span>
+                            <audio controls style="width: 100%; max-width: 400px; border-radius: 30px;">
+                                <source src="{{ item.voice_note.url }}" type="audio/mpeg">
+                                Your browser does not support the audio element.
+                            </audio>
+                        </div>
+                        {% endif %}
+                    {% else %}
+                        <p class="text-muted text-14" style="margin: 0; text-align: center; padding: 20px 0;">
+                            No special instructions or notes.
+                        </p>
+                    {% endif %}
+                </div>
+            </div>
+
+        </div>
+        {% if user.is_superuser %}
+        <!-- Right Column: Images & Pricing -->
+        <div class="right-col">
+            <!-- Pricing Summary -->
+            <div class="section-card">
+                <div class="section-header">
+                    <h3 class="font-serif text-16 font-600" style="margin: 0;">Pricing</h3>
+                </div>
+                <div class="section-body">
+                    <div class="addon-row">
+                        <span class="text-muted">Base Price</span>
+                        <span class="font-500">₹{{ item.price }}</span>
+                    </div>
+                    
+                    {% if design_work and design_work.amount > 0 %}
+                    <div class="addon-row" style="color: #7B1FA2;">
+                        <span>Design Work Amount</span>
+                        <span class="font-500">+ ₹{{ design_work.amount }}</span>
+                    </div>
+                    {% endif %}
+                    
+                    {% if item.add_ons.all %}
+                        <div style="margin: 12px 0;">
+                            <span class="meta-label" style="display:block; margin-bottom:8px;">Add-ons</span>
+                            {% for addon in item.add_ons.all %}
+                            <div class="addon-row" style="font-size: 13px; padding: 4px 0;">
+                                <span style="padding-left: 12px;">+ {{ addon.name }} {% if addon.notes %}<span class="text-muted" style="font-size: 11px;">({{ addon.notes }})</span>{% endif %}</span>
+                                <span>₹{{ addon.amount }}</span>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+
+                    {% if item.is_urgent %}
+                    <div class="addon-row" style="color: #c62828;">
+                        <span>Urgency Surcharge</span>
+                        <span class="font-500">+ ₹{{ item.urgency_surcharge }}</span>
+                    </div>
+                    {% endif %}
+                    
+                    <div class="addon-row" style="border-top: 2px solid var(--border); border-bottom: none; margin-top: 8px; padding-top: 12px; font-size: 18px;">
+                        <span class="font-600">Final Price</span>
+                        <span class="font-600 text-accent">₹{{ item.final_price }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+</div>
+<!-- Assign Work Master Modal (Maggam/Machine) -->
+<!-- Dynamic Stage Assignment Modal -->
+<dialog id="assignStageModal" style="padding: 24px; border-radius: 12px; border: 1px solid var(--border); box-shadow: 0 10px 25px rgba(0,0,0,0.1); max-width: 400px; width: 100%; margin: auto;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+        <h3 class="font-serif text-18 font-600" style="margin: 0;">Assign {{ item.current_stage.name }} Master</h3>
+        <button type="button" onclick="document.getElementById('assignStageModal').close()" style="background: none; border: none; cursor: pointer; font-size: 20px; color: var(--muted-text);">&times;</button>
+    </div>
+    <form method="post" action="{% url 'order:item_assign_stage' order.pk item.pk %}">
+        {% csrf_token %}
+        <div style="margin-bottom: 24px;">
+            <label class="meta-label" style="display: block; margin-bottom: 8px;">Select {{ item.current_stage.name }} Master</label>
+            <select name="master_id" class="form-input" required style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid var(--border);">
+                <option value="">-- Choose User --</option>
+                {% for u in stage_masters %}
+                <option value="{{ u.pk }}">{{ u.first_name }} {{ u.last_name|default:'' }} ({{ u.phone_number }})</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div style="display: flex; justify-content: flex-end; gap: 12px;">
+            <button type="button" class="btn" style="background: #f5f5f5; border: 1px solid #ddd; color: #333;" onclick="document.getElementById('assignStageModal').close()">Cancel</button>
+            <button type="submit" class="btn btn-primary" style="background: var(--accent); color: white; border: none; padding: 8px 16px; border-radius: 4px;">Assign</button>
+        </div>
+    </form>
+</dialog>
+
+<style>
+    dialog::backdrop {
+        background: rgba(0, 0, 0, 0.4);
+    }
+</style>
+{% endblock %}

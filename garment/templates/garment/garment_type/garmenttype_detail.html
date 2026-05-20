@@ -1,0 +1,491 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{{ garment.name }} - Measurement Fields{% endblock %}
+
+{% block extra_css %}
+<style>
+    .detail-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 24px;
+        background: rgba(192, 98, 47, 0.03);
+        border-bottom: 1px solid var(--border);
+        border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    }
+    .detail-header-info h2 { margin: 0 0 4px 0; }
+
+    .section-card {
+        background: var(--card-bg);
+        border-radius: var(--radius-lg);
+        box-shadow: var(--shadow);
+        margin-bottom: 24px;
+        overflow: hidden;
+    }
+    .section-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 16px 24px;
+        border-bottom: 1px solid var(--border);
+        background: rgba(0, 0, 0, 0.015);
+    }
+    .section-body { padding: 24px; }
+
+    /* Linked fields */
+    .linked-field-row {
+        display: flex;
+        align-items: center;
+        padding: 12px 0;
+        border-bottom: 1px solid var(--border);
+        gap: 16px;
+        animation: fadeSlideIn 0.3s ease;
+    }
+    .linked-field-row:last-child { border-bottom: none; }
+    .linked-field-order {
+        width: 32px; height: 32px; border-radius: 50%;
+        background: var(--page-bg);
+        display: flex; align-items: center; justify-content: center;
+        font-size: 13px; font-weight: 600; color: var(--muted-text); flex-shrink: 0;
+    }
+    .linked-field-thumb {
+        width: 36px; height: 36px; border-radius: var(--radius-sm);
+        object-fit: cover; border: 1px solid var(--border); flex-shrink: 0;
+    }
+    .linked-field-thumb-placeholder {
+        width: 36px; height: 36px; border-radius: var(--radius-sm);
+        background: var(--page-bg);
+        display: flex; align-items: center; justify-content: center;
+        border: 1px solid var(--border); color: var(--muted-text); flex-shrink: 0;
+    }
+    .linked-field-info { flex: 1; min-width: 0; }
+    .linked-field-name { font-weight: 500; font-size: 14px; color: #111; }
+    .linked-field-key { font-size: 12px; color: var(--muted-text); }
+
+    /* Checkbox list */
+    .checkbox-list {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+        gap: 12px;
+    }
+    .checkbox-item {
+        display: flex; align-items: center; gap: 10px;
+        padding: 10px 14px;
+        border: 1px solid var(--border); border-radius: var(--radius-md);
+        cursor: pointer; transition: all 0.2s ease; background: #FAFAFA;
+    }
+    .checkbox-item:hover { border-color: var(--accent); background: rgba(192, 98, 47, 0.03); }
+    .checkbox-item input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px; }
+    .checkbox-item label { font-size: 14px; color: #333; cursor: pointer; user-select: none; }
+
+    /* Collapsible */
+    .collapsible-toggle { cursor: pointer; user-select: none; }
+    .collapsible-content { display: none; }
+    .collapsible-content.show { display: block; }
+
+    .empty-state-inline { text-align: center; padding: 32px 16px; color: var(--muted-text); }
+
+    .unlink-btn {
+        background: none; border: none; cursor: pointer; color: var(--muted-text);
+        padding: 4px; border-radius: var(--radius-sm); transition: all 0.15s ease;
+    }
+    .unlink-btn:hover { color: #C62828; background: rgba(198, 40, 40, 0.06); }
+
+    /* Toast notification */
+    .toast {
+        position: fixed; bottom: 24px; right: 24px;
+        background: #1E1E1E; color: white;
+        padding: 14px 24px; border-radius: var(--radius-md);
+        font-size: 14px; font-family: var(--font-sans);
+        box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+        z-index: 9999; opacity: 0; transform: translateY(12px);
+        transition: all 0.3s ease; pointer-events: none;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .toast.error { background: #C62828; }
+
+    @keyframes fadeSlideIn {
+        from { opacity: 0; transform: translateY(-8px); }
+        to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes fadeOut {
+        from { opacity: 1; max-height: 80px; }
+        to   { opacity: 0; max-height: 0; padding: 0; margin: 0; border: none; }
+    }
+    .row-removing {
+        animation: fadeOut 0.3s ease forwards;
+        overflow: hidden;
+    }
+
+    /* Spinner on buttons */
+    .btn-loading { opacity: 0.7; pointer-events: none; }
+</style>
+{% endblock %}
+
+{% block utility_bar %}
+<div class="utility-bar flex items-center justify-between">
+    <div class="breadcrumb text-14">
+        <a href="{% url 'base:home' %}">Home</a>
+        <span class="breadcrumb-slash text-muted">/</span>
+        <a href="{% url 'garment:list' %}">Garment Types</a>
+        <span class="breadcrumb-slash text-muted">/</span>
+        <span class="active font-500">{{ garment.name }}</span>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="page-container">
+
+    <!-- ═══ Garment Header ═══ -->
+    <div class="section-card">
+        <div class="detail-header">
+            <div class="detail-header-info">
+                <h2 class="font-serif text-24 font-600">{{ garment.name }}</h2>
+                {% if garment.description %}
+                <p class="text-14 text-muted" style="margin: 0;">{{ garment.description }}</p>
+                {% endif %}
+            </div>
+            <div class="flex items-center gap-8">
+                <a href="{% url 'garment:update' garment.pk %}" class="btn btn-outline-accent font-sans font-500 text-13 flex items-center gap-6" style="text-decoration: none;">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                    Edit
+                </a>
+                <a href="{% url 'garment:list' %}" class="btn btn-outline-accent font-sans font-500 text-13" style="text-decoration: none;">← Back</a>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- ═══ Linked Measurement Fields ═══ -->
+    <div class="section-card">
+        <div class="section-header">
+            <h3 class="font-serif text-18 font-600" style="margin: 0;">
+                Linked Measurement Fields
+                <span class="text-13 text-muted font-400" id="linked-count">({{ linked_fields|length }})</span>
+            </h3>
+        </div>
+
+        <div class="section-body" id="linked-fields-container">
+            {% if linked_fields %}
+                {% for link in linked_fields %}
+                <div class="linked-field-row" data-link-pk="{{ link.pk }}" data-field-pk="{{ link.field.pk }}">
+                    <div class="linked-field-order">{{ link.display_order }}</div>
+                    {% if link.field.image %}
+                    <img src="{{ link.field.image.url }}" alt="{{ link.field.display_label }}" class="linked-field-thumb">
+                    {% else %}
+                    <div class="linked-field-thumb-placeholder">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
+                    </div>
+                    {% endif %}
+                    <div class="linked-field-info">
+                        <div class="linked-field-name">{{ link.field.display_label }}</div>
+                        <div class="linked-field-key">{{ link.field.name }}{% if link.field.description %} · {{ link.field.description|truncatewords:8 }}{% endif %}</div>
+                    </div>
+                    <button type="button" class="unlink-btn" title="Unlink this field" onclick="unlinkField({{ garment.pk }}, {{ link.pk }}, this)">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                    </button>
+                </div>
+                {% endfor %}
+            {% else %}
+                <div class="empty-state-inline" id="empty-state">
+                    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="margin-bottom: 12px;">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                        <polyline points="14 2 14 8 20 8"></polyline>
+                    </svg>
+                    <p class="text-14 mb-8">No measurement fields linked yet.</p>
+                    <p class="text-13">Use the sections below to link existing fields or create new ones.</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+
+    <!-- ═══ Bulk Link Existing Fields ═══ -->
+    <div class="section-card">
+        <div class="section-header collapsible-toggle" onclick="toggleSection('bulk-link')">
+            <h3 class="font-serif text-18 font-600 flex items-center gap-8" style="margin: 0;">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
+                Link Existing Fields
+            </h3>
+            <svg id="bulk-link-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="transition: transform 0.2s;">
+                <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+        </div>
+
+        <div id="bulk-link" class="collapsible-content">
+            <div class="section-body" id="bulk-link-body">
+                {% if bulk_link_form.fields.fields_to_link.queryset.count > 0 %}
+                <form id="bulk-link-form">
+                    {% csrf_token %}
+                    <p class="text-14 text-muted mb-20">Select the measurement fields to link to <strong>{{ garment.name }}</strong>:</p>
+
+                    <div class="checkbox-list mb-20" id="checkbox-list">
+                        {% for choice in bulk_link_form.fields_to_link %}
+                        <div class="checkbox-item" data-field-pk="{{ choice.data.value }}">
+                            {{ choice.tag }}
+                            <label for="{{ choice.id_for_label }}">{{ choice.choice_label }}</label>
+                        </div>
+                        {% endfor %}
+                    </div>
+
+                    <button type="submit" id="bulk-link-btn" class="btn btn-filled-accent font-sans font-500 text-14 flex items-center gap-8">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
+                        Link Selected Fields
+                    </button>
+                </form>
+                {% else %}
+                <div class="empty-state-inline" id="bulk-link-empty">
+                    <p class="text-14">All available measurement fields are already linked.</p>
+                    <p class="text-13 mt-8">Create a new field below if you need more.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+
+    <!-- ═══ Quick Create New Field ═══ -->
+    <div class="section-card">
+        <div class="section-header collapsible-toggle" onclick="toggleSection('quick-create')">
+            <h3 class="font-serif text-18 font-600 flex items-center gap-8" style="margin: 0;">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                Create & Link New Field
+            </h3>
+            <svg id="quick-create-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="transition: transform 0.2s;">
+                <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+        </div>
+
+        <div id="quick-create" class="collapsible-content show">
+            <div class="section-body">
+                <p class="text-14 text-muted mb-20">Create a new measurement field and automatically link it to <strong>{{ garment.name }}</strong>:</p>
+
+                <form id="quick-create-form" enctype="multipart/form-data" class="form-grid">
+                    {% csrf_token %}
+
+                    <div class="form-group">
+                        <label for="id_name" class="form-label">Key Name *</label>
+                        {{ quick_create_form.name }}
+                        <span class="text-12 text-muted">e.g. sleeve_length</span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="id_display_label" class="form-label">Display Label *</label>
+                        {{ quick_create_form.display_label }}
+                        <span class="text-12 text-muted">e.g. Sleeve Length</span>
+                    </div>
+
+                    <div class="form-group full-width">
+                        <label for="id_description" class="form-label">Description</label>
+                        {{ quick_create_form.description }}
+                    </div>
+
+                    <div class="form-group full-width">
+                        <label for="id_image" class="form-label">Reference Image</label>
+                        {{ quick_create_form.image }}
+                        <span class="text-12 text-muted">Upload an image showing how to take this measurement</span>
+                    </div>
+
+                    <div class="full-width">
+                        <button type="submit" id="quick-create-btn" class="btn btn-filled-accent font-sans font-500 text-14 flex items-center gap-8">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                            Create & Link Field
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const GARMENT_PK = {{ garment.pk }};
+    const CSRF = document.querySelector('[name=csrfmiddlewaretoken]').value;
+
+    // ── Toast ──
+    function showToast(msg, isError) {
+        const t = document.getElementById('toast');
+        t.textContent = msg;
+        t.classList.toggle('error', !!isError);
+        t.classList.add('show');
+        setTimeout(() => t.classList.remove('show'), 2800);
+    }
+
+    // ── Toggle sections ──
+    function toggleSection(id) {
+        const el = document.getElementById(id);
+        const ch = document.getElementById(id + '-chevron');
+        el.classList.toggle('show');
+        ch.style.transform = el.classList.contains('show') ? 'rotate(180deg)' : '';
+    }
+
+    // ── Update linked count ──
+    function updateCount() {
+        const rows = document.querySelectorAll('#linked-fields-container .linked-field-row');
+        document.getElementById('linked-count').textContent = '(' + rows.length + ')';
+    }
+
+    // ── Build a linked-field row ──
+    function buildRow(item) {
+        const thumbHtml = item.image_url
+            ? `<img src="${item.image_url}" alt="${item.display_label}" class="linked-field-thumb">`
+            : `<div class="linked-field-thumb-placeholder"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg></div>`;
+
+        const desc = item.description ? ` · ${item.description}` : '';
+
+        const div = document.createElement('div');
+        div.className = 'linked-field-row';
+        div.dataset.linkPk = item.link_pk;
+        div.dataset.fieldPk = item.field_pk;
+        div.innerHTML = `
+            <div class="linked-field-order">${item.display_order}</div>
+            ${thumbHtml}
+            <div class="linked-field-info">
+                <div class="linked-field-name">${item.display_label}</div>
+                <div class="linked-field-key">${item.name}${desc}</div>
+            </div>
+            <button type="button" class="unlink-btn" title="Unlink this field" onclick="unlinkField(${GARMENT_PK}, ${item.link_pk}, this)">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+            </button>`;
+        return div;
+    }
+
+    // ── Remove empty state if present ──
+    function removeEmptyState() {
+        const es = document.getElementById('empty-state');
+        if (es) es.remove();
+    }
+
+    // ── Remove a checkbox item from the bulk-link list ──
+    function removeCheckboxItem(fieldPk) {
+        const item = document.querySelector(`.checkbox-item[data-field-pk="${fieldPk}"]`);
+        if (item) item.remove();
+        // If no checkboxes left, show empty message
+        const remaining = document.querySelectorAll('.checkbox-item');
+        if (remaining.length === 0) {
+            const body = document.getElementById('bulk-link-body');
+            if (body) {
+                body.innerHTML = `<div class="empty-state-inline" id="bulk-link-empty">
+                    <p class="text-14">All available measurement fields are already linked.</p>
+                    <p class="text-13 mt-8">Create a new field below if you need more.</p>
+                </div>`;
+            }
+        }
+    }
+
+    // ── Unlink field (AJAX) ──
+    async function unlinkField(garmentPk, linkPk, btn) {
+        const row = btn.closest('.linked-field-row');
+        row.classList.add('row-removing');
+
+        try {
+            const res = await fetch(`/garments/${garmentPk}/unlink/${linkPk}/`, {
+                method: 'POST',
+                headers: { 'X-CSRFToken': CSRF, 'X-Requested-With': 'XMLHttpRequest' },
+            });
+            const data = await res.json();
+            if (data.ok) {
+                setTimeout(() => {
+                    row.remove();
+                    updateCount();
+                    showToast(`Unlinked "${data.field_label}"`);
+                    // Show empty state if no more rows
+                    if (!document.querySelector('#linked-fields-container .linked-field-row')) {
+                        document.getElementById('linked-fields-container').innerHTML = `
+                            <div class="empty-state-inline" id="empty-state">
+                                <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="margin-bottom:12px"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
+                                <p class="text-14 mb-8">No measurement fields linked yet.</p>
+                                <p class="text-13">Use the sections below to link existing fields or create new ones.</p>
+                            </div>`;
+                    }
+                }, 300);
+            }
+        } catch (e) {
+            row.classList.remove('row-removing');
+            showToast('Failed to unlink field', true);
+        }
+    }
+
+    // ── Bulk link form (AJAX) ──
+    const bulkForm = document.getElementById('bulk-link-form');
+    if (bulkForm) {
+        bulkForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('bulk-link-btn');
+            btn.classList.add('btn-loading');
+
+            const formData = new FormData(bulkForm);
+            try {
+                const res = await fetch(`/garments/${GARMENT_PK}/bulk-link/`, {
+                    method: 'POST',
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                    body: formData,
+                });
+                const data = await res.json();
+                if (data.ok && data.linked.length > 0) {
+                    removeEmptyState();
+                    const container = document.getElementById('linked-fields-container');
+                    data.linked.forEach(item => {
+                        container.appendChild(buildRow(item));
+                        removeCheckboxItem(item.field_pk);
+                    });
+                    updateCount();
+                    showToast(`Linked ${data.linked.length} field(s)`);
+                } else if (!data.ok) {
+                    showToast('Please select at least one field', true);
+                }
+            } catch (e) {
+                showToast('Failed to link fields', true);
+            }
+            btn.classList.remove('btn-loading');
+        });
+    }
+
+    // ── Quick create form (AJAX) ──
+    document.getElementById('quick-create-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const form = e.target;
+        const btn = document.getElementById('quick-create-btn');
+        btn.classList.add('btn-loading');
+
+        const formData = new FormData(form);
+        try {
+            const res = await fetch(`/garments/${GARMENT_PK}/quick-create/`, {
+                method: 'POST',
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                body: formData,
+            });
+            const data = await res.json();
+            if (data.ok && data.linked.length > 0) {
+                removeEmptyState();
+                const container = document.getElementById('linked-fields-container');
+                data.linked.forEach(item => container.appendChild(buildRow(item)));
+                updateCount();
+                showToast(`Created & linked "${data.linked[0].display_label}"`);
+                // Reset the form for the next entry
+                form.reset();
+            } else if (!data.ok) {
+                const errMsgs = [];
+                for (const [field, msgs] of Object.entries(data.errors || {})) {
+                    errMsgs.push(`${field}: ${msgs.join(', ')}`);
+                }
+                showToast(errMsgs.join(' | ') || 'Validation error', true);
+            }
+        } catch (e) {
+            showToast('Failed to create field', true);
+        }
+        btn.classList.remove('btn-loading');
+    });
+
+    // Open the quick-create section by default on page load
+    document.getElementById('quick-create-chevron').style.transform = 'rotate(180deg)';
+</script>
+{% endblock %}
