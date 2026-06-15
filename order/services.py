@@ -13,6 +13,8 @@ Exceptions:
     (PermissionDenied, ValidationError) which views can handle normally.
 """
 
+import re
+
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.utils import timezone
 
@@ -235,24 +237,27 @@ class OrderItemService:
         """
         from .models import OrderItemAddOn
 
+        addon_key_re = re.compile(r"^addon_name_(\w+)$")
         for key in post_data:
-            if key.startswith("addon_name_"):
-                suffix = key[len("addon_name_"):]
-                name = post_data.get(f"addon_name_{suffix}")
-                amount_str = post_data.get(f"addon_amount_{suffix}")
-                notes = post_data.get(f"addon_notes_{suffix}", "")
+            m = addon_key_re.match(key)
+            if not m:
+                continue
+            suffix = m.group(1)
+            name = post_data.get(f"addon_name_{suffix}")
+            amount_str = post_data.get(f"addon_amount_{suffix}")
+            notes = post_data.get(f"addon_notes_{suffix}", "")
 
-                if name and amount_str:
-                    try:
-                        amount = float(amount_str)
-                        OrderItemAddOn.objects.create(
-                            order_item=item,
-                            name=name,
-                            amount=amount,
-                            notes=notes,
-                        )
-                    except ValueError:
-                        pass
+            if name and amount_str:
+                try:
+                    amount = float(amount_str)
+                    OrderItemAddOn.objects.create(
+                        order_item=item,
+                        name=name,
+                        amount=amount,
+                        notes=notes,
+                    )
+                except ValueError:
+                    pass
 
     # ── design work ───────────────────────────
     @staticmethod
@@ -334,15 +339,18 @@ class OrderItemService:
         """
         from .models import OrderItemDesignImage
 
+        delete_key_re = re.compile(r"^delete_design_image_(\d+)$")
         for key in post_data:
-            if key.startswith("delete_design_image_"):
-                try:
-                    img_pk = int(key.split("_")[-1])
-                    OrderItemDesignImage.objects.filter(
-                        pk=img_pk, order_item=item
-                    ).delete()
-                except ValueError:
-                    pass
+            m = delete_key_re.match(key)
+            if not m:
+                continue
+            try:
+                img_pk = int(m.group(1))
+                OrderItemDesignImage.objects.filter(
+                    pk=img_pk, order_item=item
+                ).delete()
+            except ValueError:
+                pass
 
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -367,15 +375,18 @@ class OrderServiceImageOps:
         """Delete service images where POST contains delete_service_image_<pk>."""
         from .models import OrderServiceImage
 
+        delete_key_re = re.compile(r"^delete_service_image_(\d+)$")
         for key in post_data:
-            if key.startswith("delete_service_image_"):
-                try:
-                    img_pk = int(key.split("_")[-1])
-                    OrderServiceImage.objects.filter(
-                        pk=img_pk, service=service
-                    ).delete()
-                except ValueError:
-                    pass
+            m = delete_key_re.match(key)
+            if not m:
+                continue
+            try:
+                img_pk = int(m.group(1))
+                OrderServiceImage.objects.filter(
+                    pk=img_pk, service=service
+                ).delete()
+            except ValueError:
+                pass
 
 
 # ── Module-level singletons for easy import ──

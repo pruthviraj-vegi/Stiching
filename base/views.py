@@ -3,7 +3,6 @@ View file for base app
 """
 import datetime
 import calendar
-import json
 from django.contrib.auth.views import LoginView
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.contrib import messages
@@ -138,11 +137,11 @@ class CalendarView(RequiredPermissionMixin, TemplateView):
             calendar_data[key]["events"].append(event)
 
         # Serialize to JSON script context
-        context["calendar_data_json"] = json.dumps({
+        context["calendar_data"] = {
             "year": year,
             "month": month - 1,  # 0-based for JS
             "data": calendar_data
-        })
+        }
 
         context["user"] = self.request.user
         return context

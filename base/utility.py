@@ -2,6 +2,8 @@
 Utility functions for the base app.
 """
 
+import re
+
 from datetime import date, datetime, timedelta
 
 from django.core.paginator import Paginator
@@ -77,9 +79,11 @@ class StringProcessor:
 
     def clean(self):
         """
-        Cleans the input string by removing spaces, slashes, question marks, and commas.
+        Cleans the input string by normalizing whitespace and stripping
+        HTML tags, angle brackets, and other potentially dangerous characters.
         """
         cleaned_string = " ".join(self.input_string.split())
+        cleaned_string = re.sub(r"<[^>]*>", "", cleaned_string)
         cleaned_string = (
             cleaned_string.replace("/", "").replace("?", "").replace(",", "")
         )

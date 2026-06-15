@@ -4,6 +4,7 @@ Provides AJAX endpoints for dynamic measurement field loading, saving, and viewi
 """
 
 from decimal import Decimal, InvalidOperation
+import re
 
 from django.http import JsonResponse
 from django.views import View
@@ -76,8 +77,10 @@ class SaveMeasurementsView(RequiredPermissionMixin, View):
 
         # Collect and validate field values from POST data (field_<pk> = value)
         valid_values = {}
+        field_key_re = re.compile(r"^field_(\d+)$")
         for key, val in request.POST.items():
-            if not key.startswith("field_"):
+            m = field_key_re.match(key)
+            if not m:
                 continue
 
             raw = val.strip()
@@ -85,7 +88,7 @@ class SaveMeasurementsView(RequiredPermissionMixin, View):
                 continue
 
             try:
-                field_pk = int(key.replace("field_", ""))
+                field_pk = int(m.group(1))
             except ValueError:
                 continue
 

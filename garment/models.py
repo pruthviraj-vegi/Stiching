@@ -7,9 +7,10 @@ Imported fields from:
 """
 from django.db import models
 from django.conf import settings
+from django.core.validators import FileExtensionValidator
 
 from base.utility import StringProcessor
-from base.manager import SoftDeleteModel
+from base.manager import SoftDeleteModel, validate_file_size
 
 User = settings.AUTH_USER_MODEL
 
@@ -55,11 +56,12 @@ class MeasurementField(SoftDeleteModel):
     name          = models.CharField(max_length=100, unique=True)   # internal key e.g. 'sleeve_length'
     display_label = models.CharField(max_length=150)                # shown in UI e.g. 'Sleeve Length'
     description   = models.TextField(blank=True)                    # hints for the tailor
-    image         = models.ImageField(                              # reference image for measurement
+    image         = models.ImageField(
         upload_to="measurements/",
         blank=True,
         null=True,
         verbose_name="Reference Image",
+        validators=[FileExtensionValidator(["jpg", "jpeg", "png", "webp", "gif"]), validate_file_size],
     )
     created_at    = models.DateTimeField(auto_now_add=True)
 

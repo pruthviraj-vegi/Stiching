@@ -5,6 +5,7 @@ Django ModelForms for CRUD operations — no DRF serializers.
 
 from django import forms
 from .models import CustomUser
+from base.forms import sanitize_phone_number
 
 
 class CustomUserForm(forms.ModelForm):
@@ -71,6 +72,12 @@ class CustomUserForm(forms.ModelForm):
             self.fields["role_groups"].initial = self.instance.groups.filter(
                 name__in=role_names
             )
+
+    def clean_phone_number(self):
+        phone = self.cleaned_data.get("phone_number")
+        if phone:
+            return sanitize_phone_number(phone)
+        return phone
 
     def save(self, commit=True):
         """Handle password hashing and group assignment on save."""

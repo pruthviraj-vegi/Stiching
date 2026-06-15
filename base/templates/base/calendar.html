@@ -102,9 +102,7 @@
 {% endblock %}
 
 {% block extra_js %}
-<script id="calendar-data" type="application/json">
-  {{ calendar_data_json|safe }}
-</script>
+{{ calendar_data|json_script:"calendar-data" }}
 <!-- Calendar Controller Script -->
 <script src="{% static 'js/calendar.js' %}"></script>
 {% endblock %}

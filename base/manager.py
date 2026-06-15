@@ -6,6 +6,13 @@ for implementing soft delete functionality across the project.
 from django.db import models
 from django.utils import timezone
 from django.core.validators import RegexValidator
+from django.core.exceptions import ValidationError
+
+
+def validate_file_size(value, max_mb=10):
+    limit = max_mb * 1024 * 1024
+    if value.size > limit:
+        raise ValidationError(f"File too large. Maximum size is {max_mb} MB.")
 
 
 class SoftDeleteManager(models.Manager):

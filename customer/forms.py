@@ -5,6 +5,7 @@ Django ModelForms for CRUD operations.
 
 from django import forms
 from .models import Customer
+from base.forms import sanitize_phone_number
 
 
 class CustomerForm(forms.ModelForm):
@@ -46,3 +47,9 @@ class CustomerForm(forms.ModelForm):
                 }
             ),
         }
+
+    def clean_phone_number(self):
+        phone = self.cleaned_data.get("phone_number")
+        if phone:
+            return sanitize_phone_number(phone)
+        return phone

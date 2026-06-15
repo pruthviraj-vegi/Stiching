@@ -16,8 +16,9 @@ from django.db import models
 from django.conf import settings
 from django.contrib.auth.models import Group
 from django.utils import timezone
+from django.core.validators import FileExtensionValidator
 
-from base.manager import SoftDeleteModel
+from base.manager import SoftDeleteModel, validate_file_size
 from base.utility import StringProcessor
 
 from customer.models import Customer
@@ -310,7 +311,11 @@ class OrderItem(SoftDeleteModel):
         help_text="The saved customer profile used as the base for this piece",
     )
     is_sample_given    = models.BooleanField(default=False)   # customer provided a sample garment (blouse etc.) for reference
-    sample_image       = models.ImageField(upload_to="orders/samples/", blank=True, null=True, verbose_name="Sample Image")
+    sample_image       = models.ImageField(
+        upload_to="orders/samples/", blank=True, null=True,
+        verbose_name="Sample Image",
+        validators=[FileExtensionValidator(["jpg", "jpeg", "png", "webp"]), validate_file_size],
+    )
 
     # Pricing
     price            = models.DecimalField(max_digits=10, decimal_places=2, default=0)
@@ -323,7 +328,11 @@ class OrderItem(SoftDeleteModel):
     function_date    = models.DateField(null=True, blank=True)
 
     # Images
-    cloth_image        = models.ImageField(upload_to="orders/cloth/", blank=True, null=True, verbose_name="Cloth Image")
+    cloth_image        = models.ImageField(
+        upload_to="orders/cloth/", blank=True, null=True,
+        verbose_name="Cloth Image",
+        validators=[FileExtensionValidator(["jpg", "jpeg", "png", "webp"]), validate_file_size],
+    )
 
     # Delivery
     is_delivered     = models.BooleanField(default=False)
@@ -331,7 +340,11 @@ class OrderItem(SoftDeleteModel):
     # Notes
     special_notes      = models.TextField(blank=True)              # extra tailor instructions
     style_notes        = models.TextField(blank=True)              # design/style instructions
-    voice_note         = models.FileField(upload_to="orders/voice_notes/", blank=True, null=True, help_text="Audio instructions")
+    voice_note         = models.FileField(
+        upload_to="orders/voice_notes/", blank=True, null=True,
+        help_text="Audio instructions",
+        validators=[FileExtensionValidator(["mp3", "wav", "ogg", "aac", "m4a"]), validate_file_size],
+    )
 
     created_at       = models.DateTimeField(auto_now_add=True)
     updated_at       = models.DateTimeField(auto_now=True)
@@ -353,19 +366,12 @@ class OrderItem(SoftDeleteModel):
         super().clean()
         if self.is_delivered:
             from django.core.exceptions import ValidationError
-            # New workflow: check current_stage reached "Ready" or "Delivered"
+            # Workflow check: current_stage must have reached "Ready" or "Delivered"
             if self.current_stage:
                 ready_or_later = self.current_stage.order >= 5  # Ready=5, Delivered=6
                 if not ready_or_later:
                     raise ValidationError({
                         "is_delivered": "Cannot mark item as delivered before all production stages are completed."
-                    })
-            else:
-                # Legacy fallback: check stitching_task
-                stitching = self.stitching_task
-                if not stitching or not stitching.is_completed:
-                    raise ValidationError({
-                        "is_delivered": "Cannot mark item as delivered before stitching is completed."
                     })
 
     def generate_item_number(self):
@@ -488,7 +494,11 @@ class DesignWork(models.Model):
 
     order_item   = models.OneToOneField(OrderItem, on_delete=models.CASCADE, related_name="design_work")
     work_type    = models.CharField(max_length=20, choices=WorkType.choices)
-    design_image = models.ImageField(upload_to="orders/blouse_designs/", blank=True, null=True, verbose_name="Design Image")
+    design_image = models.ImageField(
+        upload_to="orders/blouse_designs/", blank=True, null=True,
+        verbose_name="Design Image",
+        validators=[FileExtensionValidator(["jpg", "jpeg", "png", "webp"]), validate_file_size],
+    )
     amount       = models.DecimalField(max_digits=10, decimal_places=2, default=0, verbose_name="Design Amount")
     notes        = models.TextField(blank=True)
     created_at   = models.DateTimeField(auto_now_add=True)
@@ -580,7 +590,10 @@ class OrderItemDesignImage(models.Model):
     """
 
     order_item = models.ForeignKey(OrderItem, on_delete=models.CASCADE, related_name="design_images")
-    image      = models.ImageField(upload_to="orders/designs/")
+    image      = models.ImageField(
+        upload_to="orders/designs/",
+        validators=[FileExtensionValidator(["jpg", "jpeg", "png", "webp"]), validate_file_size],
+    )
     caption    = models.CharField(max_length=150, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -643,6 +656,7 @@ class OrderService(models.Model):
         upload_to="orders/services/voice_notes/",
         blank=True, null=True,
         help_text="Audio instructions for this service",
+        validators=[FileExtensionValidator(["mp3", "wav", "ogg", "aac", "m4a"]), validate_file_size],
     )
     created_at   = models.DateTimeField(auto_now_add=True)
 
@@ -684,7 +698,10 @@ class OrderServiceImage(models.Model):
     """
 
     service    = models.ForeignKey(OrderService, on_delete=models.CASCADE, related_name="images")
-    image      = models.ImageField(upload_to="orders/services/images/")
+    image      = models.ImageField(
+        upload_to="orders/services/images/",
+        validators=[FileExtensionValidator(["jpg", "jpeg", "png", "webp"]), validate_file_size],
+    )
     caption    = models.CharField(max_length=150, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 

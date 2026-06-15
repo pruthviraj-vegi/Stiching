@@ -10,9 +10,10 @@ Imported fields from:
 from django.db import models
 from django.conf import settings
 from django.utils.translation import gettext_lazy as _
+from django.core.validators import FileExtensionValidator
 
 from base.utility import StringProcessor
-from base.manager import SoftDeleteModel
+from base.manager import SoftDeleteModel, validate_file_size
 
 User = settings.AUTH_USER_MODEL
 
@@ -57,6 +58,7 @@ class Customer(SoftDeleteModel):
         blank=True,
         null=True,
         verbose_name=_("Photo"),
+        validators=[FileExtensionValidator(["jpg", "jpeg", "png", "webp"]), validate_file_size],
     )
     address = models.TextField(blank=True, verbose_name=_("Address"))
     notes = models.TextField(blank=True, verbose_name=_("Notes"))
