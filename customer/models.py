@@ -14,6 +14,7 @@ from django.core.validators import FileExtensionValidator
 
 from base.utility import StringProcessor
 from base.manager import SoftDeleteModel, validate_file_size
+from base.thumbnail import get_thumbnail_url, register_image_model
 
 User = settings.AUTH_USER_MODEL
 
@@ -78,8 +79,15 @@ class Customer(SoftDeleteModel):
     def __str__(self):
         return f"{self.name} ({self.phone_number})"
 
+    @property
+    def thumbnail_url(self):
+        return get_thumbnail_url(self, "image")
+
     def save(self, *args, **kwargs):
         self.name = StringProcessor(self.name).toTitle()
         self.address = StringProcessor(self.address).toTitle()
         self.notes = StringProcessor(self.notes).toTitle()
         super().save(*args, **kwargs)
+
+
+register_image_model(Customer)

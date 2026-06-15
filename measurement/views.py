@@ -45,6 +45,7 @@ class MeasurementFieldsForGarmentView(RequiredPermissionMixin, View):
                 "display_label": f.display_label,
                 "description": f.description or "",
                 "image_url": f.image.url if f.image else "",
+                "thumbnail_url": f.thumbnail_url if f.image else "",
                 "display_order": link.display_order,
             })
 

@@ -213,6 +213,7 @@ class GarmentTypeBulkLinkView(RequiredPermissionMixin, View):
                     "name": field.name,
                     "description": (field.description or "")[:60],
                     "image_url": field.image.url if field.image else "",
+                    "thumbnail_url": field.thumbnail_url if field.image else "",
                     "display_order": link.display_order,
                 })
 
@@ -279,6 +280,7 @@ class GarmentTypeQuickCreateFieldView(RequiredPermissionMixin, View):
                         "name": new_field.name,
                         "description": (new_field.description or "")[:60],
                         "image_url": new_field.image.url if new_field.image else "",
+                        "thumbnail_url": new_field.thumbnail_url if new_field.image else "",
                         "display_order": link.display_order,
                     }],
                 })

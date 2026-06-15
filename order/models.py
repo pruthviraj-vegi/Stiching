@@ -20,6 +20,7 @@ from django.core.validators import FileExtensionValidator
 
 from base.manager import SoftDeleteModel, validate_file_size
 from base.utility import StringProcessor
+from base.thumbnail import get_thumbnail_url, register_image_model
 
 from customer.models import Customer
 from garment.models import GarmentType
@@ -473,6 +474,14 @@ class OrderItem(SoftDeleteModel):
         except DesignWork.DoesNotExist:
             return False
 
+    @property
+    def sample_thumbnail_url(self):
+        return get_thumbnail_url(self, "sample_image")
+
+    @property
+    def cloth_thumbnail_url(self):
+        return get_thumbnail_url(self, "cloth_image")
+
 
 # ─────────────────────────────────────────────
 # DESIGN WORK  (data-only — workflow handled by Stage system)
@@ -511,6 +520,10 @@ class DesignWork(models.Model):
 
     def __str__(self):
         return f"{self.get_work_type_display()} — {self.order_item}"
+
+    @property
+    def thumbnail_url(self):
+        return get_thumbnail_url(self, "design_image")
 
 
 # ─────────────────────────────────────────────
@@ -604,6 +617,10 @@ class OrderItemDesignImage(models.Model):
 
     def __str__(self):
         return f"Design #{self.pk} for {self.order_item}"
+
+    @property
+    def thumbnail_url(self):
+        return get_thumbnail_url(self, "image")
 
 
 # ─────────────────────────────────────────────
@@ -712,3 +729,13 @@ class OrderServiceImage(models.Model):
 
     def __str__(self):
         return f"Image #{self.pk} for {self.service}"
+
+    @property
+    def thumbnail_url(self):
+        return get_thumbnail_url(self, "image")
+
+
+register_image_model(OrderItem)
+register_image_model(DesignWork)
+register_image_model(OrderItemDesignImage)
+register_image_model(OrderServiceImage)

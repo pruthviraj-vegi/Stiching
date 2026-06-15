@@ -377,9 +377,7 @@
                 {% if item.sample_image %}
                 <div class="media-card">
                     <span class="media-label">Sample {% if item.is_sample_given %}(Given){% endif %}</span>
-                    <a href="{{ item.sample_image.url }}" target="_blank">
-                        <img src="{{ item.sample_image.url }}" alt="Sample Image">
-                    </a>
+                    <img src="{{ item.sample_thumbnail_url }}" alt="Sample Image" data-lightbox-src="{{ item.sample_image.url }}" data-lightbox-group="item-detail-{{ item.pk }}" data-lightbox-caption="Sample Image">
                 </div>
                 {% elif item.is_sample_given %}
                 <div class="media-card" style="justify-content: center;">
@@ -391,9 +389,7 @@
                 {% if item.cloth_image %}
                 <div class="media-card">
                     <span class="media-label">Cloth Material</span>
-                    <a href="{{ item.cloth_image.url }}" target="_blank">
-                        <img src="{{ item.cloth_image.url }}" alt="Cloth Image">
-                    </a>
+                    <img src="{{ item.cloth_thumbnail_url }}" alt="Cloth Image" data-lightbox-src="{{ item.cloth_image.url }}" data-lightbox-group="item-detail-{{ item.pk }}" data-lightbox-caption="Cloth Material">
                 </div>
                 {% endif %}
 
@@ -401,9 +397,7 @@
                 <div class="media-card" style="border-color: #e1bee7; background: #fdfafc;">
                     <span class="media-label" style="color: #7B1FA2;">{{ design_work.get_work_type_display }}</span>
                     {% if design_work.design_image %}
-                    <a href="{{ design_work.design_image.url }}" target="_blank">
-                        <img src="{{ design_work.design_image.url }}" alt="Design Work Image" style="border: 2px solid #f3e5f5;">
-                    </a>
+                    <img src="{{ design_work.thumbnail_url }}" alt="Design Work Image" style="border: 2px solid #f3e5f5;" data-lightbox-src="{{ design_work.design_image.url }}" data-lightbox-group="item-detail-{{ item.pk }}" data-lightbox-caption="{{ design_work.get_work_type_display }}">
                     {% else %}
                     <p class="text-12 text-muted" style="margin-top: 8px;">No image uploaded.</p>
                     {% endif %}
@@ -414,9 +408,7 @@
                     {% for img in item.design_images.all %}
                     <div class="media-card">
                         <span class="media-label">Design Ref {{ forloop.counter }}</span>
-                        <a href="{{ img.image.url }}" target="_blank">
-                            <img src="{{ img.image.url }}" alt="Design Reference">
-                        </a>
+                        <img src="{{ img.thumbnail_url }}" alt="Design Reference" data-lightbox-src="{{ img.image.url }}" data-lightbox-group="item-detail-{{ item.pk }}" data-lightbox-caption="Design Reference {{ forloop.counter }}">
                     </div>
                     {% endfor %}
                 {% endif %}

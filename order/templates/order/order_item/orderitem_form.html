@@ -631,7 +631,7 @@
                                 {% if object.design_work.design_image %}
                                 <div class="existing-file-preview" style="margin: 0; background: transparent; border: none; padding: 0;">
                                     <div class="existing-image-wrapper">
-                                        <img src="{{ object.design_work.design_image.url }}" alt="Design Work" style="height: 100%; min-height: 80px; width: 80px;">
+                                        <img src="{{ object.design_work.thumbnail_url }}" alt="Design Work" style="height: 100%; min-height: 80px; width: 80px;">
                                     </div>
                                 </div>
                                 {% endif %}
@@ -1093,7 +1093,7 @@
             if (data.ok && data.fields.length > 0) {
                 grid.innerHTML = '';
                 data.fields.forEach(f => {
-                    const thumbHtml = f.image_url ? `<img src="${f.image_url}" class="mfield-thumb" alt="">` : '';
+                    const thumbHtml = f.image_url ? `<img src="${f.thumbnail_url || f.image_url}" class="mfield-thumb" alt="">` : '';
                     const hintHtml = f.description ? `<span class="mfield-hint">${f.description}</span>` : '';
                     const div = document.createElement('div');
                     div.className = 'mfield-group';
@@ -1537,3 +1537,4 @@
 
 </script>
 {% endblock %}
+ock %}

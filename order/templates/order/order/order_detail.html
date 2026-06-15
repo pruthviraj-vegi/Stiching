@@ -195,7 +195,7 @@
                                     {% if item.is_sample_given %}
                                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#2E7D32" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg> Given
                                         {% if item.sample_image %}
-                                        <a href="{{ item.sample_image.url }}" target="_blank" style="margin-left: 4px; color: var(--accent);" title="View Sample Image"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg></a>
+                                        <span style="margin-left: 4px; color: var(--accent); cursor: pointer;" title="View Sample Image" data-lightbox-src="{{ item.sample_image.url }}" data-lightbox-caption="Sample Image"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg></span>
                                         {% endif %}
                                     {% else %}
                                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#C62828" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg> Not Given
@@ -226,19 +226,19 @@
                         {% if item.sample_image %}
                         <div style="display: flex; flex-direction: column; gap: 4px;">
                             <span style="font-size: 11px; color: var(--muted-text);">Sample</span>
-                            <a href="{{ item.sample_image.url }}" target="_blank"><img src="{{ item.sample_image.url }}" style="height: 40px; width: 40px; object-fit: cover; border-radius: 4px; border: 1px solid var(--border);" alt="Sample"></a>
+                            <img src="{{ item.sample_thumbnail_url }}" style="height: 40px; width: 40px; object-fit: cover; border-radius: 4px; border: 1px solid var(--border); cursor: pointer;" alt="Sample" data-lightbox-src="{{ item.sample_image.url }}" data-lightbox-group="item-{{ item.pk }}" data-lightbox-caption="Sample Image">
                         </div>
                         {% endif %}
                         {% if item.cloth_image %}
                         <div style="display: flex; flex-direction: column; gap: 4px;">
                             <span style="font-size: 11px; color: var(--muted-text);">Cloth</span>
-                            <a href="{{ item.cloth_image.url }}" target="_blank"><img src="{{ item.cloth_image.url }}" style="height: 40px; width: 40px; object-fit: cover; border-radius: 4px; border: 1px solid var(--border);" alt="Cloth"></a>
+                            <img src="{{ item.cloth_thumbnail_url }}" style="height: 40px; width: 40px; object-fit: cover; border-radius: 4px; border: 1px solid var(--border); cursor: pointer;" alt="Cloth" data-lightbox-src="{{ item.cloth_image.url }}" data-lightbox-group="item-{{ item.pk }}" data-lightbox-caption="Cloth Material">
                         </div>
                         {% endif %}
                         {% if item.design_work.design_image %}
                         <div style="display: flex; flex-direction: column; gap: 4px;">
                             <span style="font-size: 11px; color: var(--muted-text);">{{ item.design_work.get_work_type_display }}</span>
-                            <a href="{{ item.design_work.design_image.url }}" target="_blank"><img src="{{ item.design_work.design_image.url }}" style="height: 40px; width: 40px; object-fit: cover; border-radius: 4px; border: 1px solid var(--border);" alt="{{ item.design_work.get_work_type_display }}"></a>
+                            <img src="{{ item.design_work.thumbnail_url }}" style="height: 40px; width: 40px; object-fit: cover; border-radius: 4px; border: 1px solid var(--border); cursor: pointer;" alt="{{ item.design_work.get_work_type_display }}" data-lightbox-src="{{ item.design_work.design_image.url }}" data-lightbox-group="item-{{ item.pk }}" data-lightbox-caption="{{ item.design_work.get_work_type_display }}">
                         </div>
                         {% endif %}
                         {% if item.design_images.all %}
@@ -246,7 +246,7 @@
                             <span style="font-size: 11px; color: var(--muted-text);">Reference Images</span>
                             <div class="ref-images-row" style="display: flex; flex-wrap: wrap; gap: 4px;">
                                 {% for img in item.design_images.all %}
-                                <a href="{{ img.image.url }}" target="_blank"><img src="{{ img.image.url }}" style="height: 40px; width: 40px; object-fit: cover; border-radius: 4px; border: 1px solid var(--border);" alt="Design"></a>
+                                <img src="{{ img.thumbnail_url }}" style="height: 40px; width: 40px; object-fit: cover; border-radius: 4px; border: 1px solid var(--border); cursor: pointer;" alt="Design" data-lightbox-src="{{ img.image.url }}" data-lightbox-group="item-{{ item.pk }}" data-lightbox-caption="Design Reference {{ forloop.counter }}">
                                 {% endfor %}
                             </div>
                         </div>

@@ -80,12 +80,12 @@
             {% if service.images.all %}
             <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:12px;">
                 {% for image in service.images.all %}
-                <a href="{{ image.image.url }}" target="_blank" style="display:block; border:1px solid var(--border); border-radius:8px; overflow:hidden; text-decoration:none;">
-                    <img src="{{ image.image.url }}" alt="Service image {{ forloop.counter }}" style="width:100%; height:170px; object-fit:cover; display:block;">
+                <div style="display:block; border:1px solid var(--border); border-radius:8px; overflow:hidden; cursor:pointer;">
+                    <img src="{{ image.thumbnail_url }}" alt="Service image {{ forloop.counter }}" style="width:100%; height:170px; object-fit:cover; display:block;" data-lightbox-src="{{ image.image.url }}" data-lightbox-group="service-{{ service.pk }}" data-lightbox-caption="{{ image.caption|default:'Service Image' }} {{ forloop.counter }}">
                     {% if image.caption %}
                     <div class="text-12 text-muted" style="padding:8px;">{{ image.caption }}</div>
                     {% endif %}
-                </a>
+                </div>
                 {% endfor %}
             </div>
             {% else %}

@@ -11,6 +11,7 @@
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,400;0,500;0,700;1,400&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{% static 'css/styles.css' %}">
     <link rel="stylesheet" href="{% static 'css/responsive.css' %}">
+    <link rel="stylesheet" href="{% static 'css/lightbox.css' %}">
     <link rel="icon" type="image/png" href="{% static 'icons/favicon.ico' %}">
     {% block extra_css %}{% endblock %}
 </head>
@@ -136,6 +137,7 @@
     {% block extra_js %}{% endblock %}
 
     <script src="{% static 'js/navigation.js' %}"></script>
+    <script src="{% static 'js/lightbox.js' %}"></script>
 
     <script>
     function showNotification(message, type = 'info') {

@@ -87,7 +87,7 @@
                     <td>
                         <div class="customer-name-cell">
                             {% if customer.image %}
-                            <img src="{{ customer.image.url }}" alt="{{ customer.name }}" class="customer-avatar">
+                            <img src="{{ customer.thumbnail_url }}" alt="{{ customer.name }}" class="customer-avatar">
                             {% else %}
                             <div class="customer-avatar-placeholder">{{ customer.name|slice:":1"|upper }}</div>
                             {% endif %}

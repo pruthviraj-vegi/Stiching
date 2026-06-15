@@ -11,6 +11,7 @@ from django.core.validators import FileExtensionValidator
 
 from base.utility import StringProcessor
 from base.manager import SoftDeleteModel, validate_file_size
+from base.thumbnail import get_thumbnail_url, register_image_model
 
 User = settings.AUTH_USER_MODEL
 
@@ -75,6 +76,10 @@ class MeasurementField(SoftDeleteModel):
     def __str__(self):
         return self.display_label
 
+    @property
+    def thumbnail_url(self):
+        return get_thumbnail_url(self, "image")
+
     def save(self, *args, **kwargs):
         self.name = StringProcessor(self.name).toLowercase()
         self.display_label = StringProcessor(self.display_label).toTitle()
@@ -120,4 +125,5 @@ class GarmentMeasurementField(SoftDeleteModel):
     def __str__(self):
         return f"{self.garment_type.name} - {self.field.name}"
 
- 
+
+register_image_model(MeasurementField)
