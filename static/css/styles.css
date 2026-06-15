@@ -576,10 +576,10 @@ tbody tr:last-child td { border-bottom: none; }
 
 @media (max-width: 640px) {
     .toast {
-        left: 16px;
+        left: auto;
         right: 16px;
         top: 16px;
         min-width: 0;
-        max-width: none;
+        max-width: 280px;
     }
 }

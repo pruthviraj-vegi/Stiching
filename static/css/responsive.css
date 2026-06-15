@@ -1,0 +1,390 @@
+/* === Mobile Responsive Styles === */
+
+/* ── Sidebar Navigation ── */
+:root {
+    --sidebar-width: 280px;
+    --sidebar-transition: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Hamburger Button */
+.hamburger-btn {
+    display: none;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 5px;
+    width: 40px;
+    height: 40px;
+    padding: 8px;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    border-radius: var(--radius-sm);
+    transition: background 0.2s ease;
+    z-index: 1100;
+}
+.hamburger-btn:hover {
+    background: rgba(0, 0, 0, 0.05);
+}
+.hamburger-line {
+    display: block;
+    width: 20px;
+    height: 2px;
+    background: #333;
+    border-radius: 2px;
+    transition: transform 0.3s ease, opacity 0.3s ease;
+    transform-origin: center;
+}
+
+/* Hamburger → X animation */
+body[data-sidebar-open] .hamburger-line:nth-child(1) {
+    transform: translateY(7px) rotate(45deg);
+}
+body[data-sidebar-open] .hamburger-line:nth-child(2) {
+    opacity: 0;
+}
+body[data-sidebar-open] .hamburger-line:nth-child(3) {
+    transform: translateY(-7px) rotate(-45deg);
+}
+
+/* Sidebar Overlay */
+.sidebar-overlay {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.4);
+    z-index: 1050;
+    opacity: 0;
+    transition: opacity var(--sidebar-transition);
+}
+body[data-sidebar-open] .sidebar-overlay {
+    display: block;
+    opacity: 1;
+}
+
+/* Sidebar Panel */
+.sidebar-nav {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: var(--sidebar-width);
+    height: 100%;
+    background: var(--card-bg);
+    z-index: 1060;
+    transform: translateX(-100%);
+    transition: transform var(--sidebar-transition);
+    overflow-y: auto;
+    box-shadow: 2px 0 24px rgba(0, 0, 0, 0.15);
+    display: flex;
+    flex-direction: column;
+}
+body[data-sidebar-open] .sidebar-nav {
+    transform: translateX(0);
+}
+
+.sidebar-nav-header {
+    padding: 24px 20px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+}
+.sidebar-nav-header .sidebar-logo-icon {
+    color: var(--accent);
+    flex-shrink: 0;
+}
+.sidebar-nav-header .sidebar-logo-text {
+    font-family: var(--font-serif);
+    font-size: 18px;
+    font-weight: 700;
+    color: #111;
+}
+
+.sidebar-nav-links {
+    padding: 8px 0;
+    flex: 1;
+}
+
+.sidebar-nav-link {
+    display: flex;
+    align-items: center;
+    padding: 14px 24px;
+    color: var(--muted-text);
+    font-size: 15px;
+    font-weight: 500;
+    text-decoration: none;
+    transition: background 0.2s ease, color 0.2s ease;
+    border-left: 3px solid transparent;
+}
+.sidebar-nav-link:hover {
+    background: var(--row-hover);
+    color: #111;
+}
+.sidebar-nav-link.active {
+    color: var(--accent);
+    background: rgba(192, 98, 47, 0.05);
+    border-left-color: var(--accent);
+}
+
+/* Sidebar dropdown accordion */
+.sidebar-dropdown {
+    border-left: 3px solid transparent;
+}
+.sidebar-dropdown.open {
+    border-left-color: var(--border);
+}
+
+.sidebar-dropdown-trigger {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 14px 24px;
+    color: var(--muted-text);
+    font-size: 15px;
+    font-weight: 500;
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-family: var(--font-sans);
+    text-align: left;
+    transition: background 0.2s ease, color 0.2s ease;
+}
+.sidebar-dropdown-trigger:hover {
+    background: var(--row-hover);
+    color: #111;
+}
+.sidebar-dropdown-trigger .dropdown-arrow {
+    transition: transform 0.3s ease;
+    flex-shrink: 0;
+}
+.sidebar-dropdown.open .sidebar-dropdown-trigger .dropdown-arrow {
+    transform: rotate(180deg);
+}
+.sidebar-dropdown.open .sidebar-dropdown-trigger {
+    color: var(--accent);
+}
+
+.sidebar-dropdown-content {
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height 0.3s ease;
+    background: rgba(0, 0, 0, 0.015);
+}
+.sidebar-dropdown.open .sidebar-dropdown-content {
+    max-height: 300px;
+}
+
+.sidebar-dropdown-item {
+    display: block;
+    padding: 12px 24px 12px 48px;
+    color: var(--muted-text);
+    font-size: 14px;
+    text-decoration: none;
+    transition: background 0.2s ease, color 0.2s ease;
+}
+.sidebar-dropdown-item:hover {
+    background: var(--row-hover);
+    color: #111;
+}
+.sidebar-dropdown-item.active {
+    color: var(--accent);
+}
+
+/* Sidebar footer */
+.sidebar-nav-footer {
+    padding: 16px 24px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+}
+.sidebar-nav-footer .sidebar-user {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 14px;
+    color: #333;
+}
+
+body.sidebar-open {
+    overflow: hidden;
+}
+
+
+/* ═══════════════════════════════════════════════════════
+   Breakpoint: ≤1024px — Tablet & Smaller Nav
+   ═══════════════════════════════════════════════════════ */
+@media (max-width: 1024px) {
+    .hamburger-btn {
+        display: flex;
+    }
+
+    .nav-bar {
+        display: none !important;
+    }
+
+    .top-bar {
+        padding: 0 16px;
+    }
+}
+
+
+/* ═══════════════════════════════════════════════════════
+   Breakpoint: ≤768px — Tablet Portrait
+   ═══════════════════════════════════════════════════════ */
+@media (max-width: 768px) {
+    /* Stats grid: 4-col → 2-col */
+    .stats-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 16px;
+    }
+
+    /* Form grid: 2-col → 1-col */
+    .form-grid {
+        grid-template-columns: 1fr;
+        gap: 16px;
+    }
+    .form-group.full-width {
+        grid-column: span 1;
+    }
+
+    /* Split layouts: sidebar-left + panel-right → stacked */
+    .card-container.split {
+        flex-direction: column;
+        gap: 16px;
+    }
+    .sidebar-left {
+        width: 100%;
+    }
+
+    /* Page padding */
+    .page-container {
+        padding: 16px;
+    }
+    .card-container.padded {
+        padding: 16px;
+    }
+
+    /* Top bar adjustments */
+    .top-bar-title {
+        font-size: 16px !important;
+    }
+
+    /* Login card */
+    .login-card {
+        padding: 32px;
+    }
+}
+
+
+/* ═══════════════════════════════════════════════════════
+   Breakpoint: ≤640px — Mobile
+   ═══════════════════════════════════════════════════════ */
+@media (max-width: 640px) {
+    /* Hide breadcrumbs on mobile */
+    .breadcrumb {
+        display: none;
+    }
+
+    /* Stats grid: 2-col → 1-col */
+    .stats-grid {
+        grid-template-columns: 1fr;
+        gap: 12px;
+    }
+    .stat-card {
+        padding: 16px;
+    }
+
+    /* Page padding */
+    .page-container {
+        padding: 12px;
+    }
+    .card-container.padded {
+        padding: 12px;
+    }
+
+    /* Top bar: hide title text on very small screens */
+    .top-bar-title {
+        display: none;
+    }
+
+    /* Utility bar */
+    .utility-bar {
+        padding: 0 12px;
+        height: auto;
+        min-height: 52px;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding-top: 8px;
+        padding-bottom: 8px;
+    }
+    .search-wrapper {
+        width: 100%;
+    }
+
+    /* Login card */
+    .login-card {
+        padding: 24px;
+    }
+    .login-logo {
+        font-size: 28px;
+    }
+
+    /* Tables: horizontal scroll */
+    .table-responsive {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        margin: 0 -12px;
+        padding: 0 12px;
+    }
+    table {
+        font-size: 13px;
+    }
+    th, td {
+        padding: 10px 12px;
+    }
+
+    /* Page header: keep button to the right of title on mobile */
+    .page-header {
+        flex-direction: row;
+        align-items: center;
+        gap: 12px;
+    }
+    .page-header .btn {
+        width: auto;
+        white-space: nowrap;
+    }
+
+    /* Section header: keep button to the right of title on mobile */
+    .section-header {
+        flex-direction: row;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+    }
+    .section-header .btn {
+        width: auto;
+        white-space: nowrap;
+    }
+
+    /* Pagination compact */
+    .pagination {
+        gap: 4px;
+    }
+    .pagination-link {
+        padding: 4px 8px;
+        min-width: 28px;
+        font-size: 13px;
+    }
+
+    /* Panel right padding */
+    .panel-right {
+        padding: 16px;
+    }
+}

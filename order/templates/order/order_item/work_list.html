@@ -92,15 +92,21 @@
 
 {% block utility_bar %}
 <div class="utility-bar flex items-center justify-between">
-    <div class="search-wrapper">
-        <div class="search-icon-wrapper">
+    <form method="GET" class="search-wrapper" style="display: flex; align-items: center; margin: 0;">
+        {% if current_status %}
+        <input type="hidden" name="status" value="{{ current_status }}">
+        {% endif %}
+        <div class="search-icon-wrapper" style="pointer-events: none;">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-muted">
                 <circle cx="11" cy="11" r="8"></circle>
                 <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
             </svg>
         </div>
-        <input type="text" placeholder="Search works..." class="search-input" />
-    </div>
+        <input type="text" name="q" value="{{ search_query }}" placeholder="Search works..." class="search-input" style="outline: none;" />
+        {% if search_query %}
+        <a href="?status={{ current_status }}" style="margin-left: 8px; color: var(--muted-text); font-size: 13px; text-decoration: none;">Clear</a>
+        {% endif %}
+    </form>
     <div class="breadcrumb text-14">
         <a href="{% url 'base:home' %}">Home</a>
         <span class="breadcrumb-slash text-muted">/</span>
@@ -119,17 +125,17 @@
         </div>
 
         <div class="filter-tabs">
-            <a href="?status=pending" class="filter-tab {% if current_status == 'pending' %}active{% endif %}">Pending</a>
-            <a href="?status=all" class="filter-tab {% if current_status == 'all' %}active{% endif %}">All Working</a>
+            <a href="?status=pending{% if search_query %}&q={{ search_query|urlencode }}{% endif %}" class="filter-tab {% if current_status == 'pending' %}active{% endif %}">Pending</a>
+            <a href="?status=all{% if search_query %}&q={{ search_query|urlencode }}{% endif %}" class="filter-tab {% if current_status == 'all' %}active{% endif %}">All Working</a>
             <div style="width: 2px; background: var(--border); border-radius: 2px; margin: 0 4px;"></div>
-            <a href="?status=cutting" class="filter-tab {% if current_status == 'cutting' %}active{% endif %}">Cutting</a>
-            <a href="?status=stitching" class="filter-tab {% if current_status == 'stitching' %}active{% endif %}">Stitching</a>
-            <a href="?status=maggam" class="filter-tab {% if current_status == 'maggam' %}active{% endif %}">Maggam Work</a>
-            <a href="?status=machine" class="filter-tab {% if current_status == 'machine' %}active{% endif %}">Machine Work</a>
-            <a href="?status=process" class="filter-tab {% if current_status == 'process' %}active{% endif %}">Any Design Work</a>
+            <a href="?status=cutting{% if search_query %}&q={{ search_query|urlencode }}{% endif %}" class="filter-tab {% if current_status == 'cutting' %}active{% endif %}">Cutting</a>
+            <a href="?status=stitching{% if search_query %}&q={{ search_query|urlencode }}{% endif %}" class="filter-tab {% if current_status == 'stitching' %}active{% endif %}">Stitching</a>
+            <a href="?status=maggam{% if search_query %}&q={{ search_query|urlencode }}{% endif %}" class="filter-tab {% if current_status == 'maggam' %}active{% endif %}">Maggam Work</a>
+            <a href="?status=machine{% if search_query %}&q={{ search_query|urlencode }}{% endif %}" class="filter-tab {% if current_status == 'machine' %}active{% endif %}">Machine Work</a>
+            <a href="?status=process{% if search_query %}&q={{ search_query|urlencode }}{% endif %}" class="filter-tab {% if current_status == 'process' %}active{% endif %}">Any Design Work</a>
             <div style="width: 2px; background: var(--border); border-radius: 2px; margin: 0 4px;"></div>
-            <a href="?status=ready" class="filter-tab {% if current_status == 'ready' %}active{% endif %}">Ready for Delivery</a>
-            <a href="?status=delivered" class="filter-tab {% if current_status == 'delivered' %}active{% endif %}">Delivered</a>
+            <a href="?status=ready{% if search_query %}&q={{ search_query|urlencode }}{% endif %}" class="filter-tab {% if current_status == 'ready' %}active{% endif %}">Ready for Delivery</a>
+            <a href="?status=delivered{% if search_query %}&q={{ search_query|urlencode }}{% endif %}" class="filter-tab {% if current_status == 'delivered' %}active{% endif %}">Delivered</a>
         </div>
 
         {% if items or services %}
@@ -139,6 +145,7 @@
                 <span class="text-12 text-muted">Showing {{ items|length }} on this page</span>
             </div>
         {% if items %}
+        <div class="table-responsive">
         <table class="text-14">
             <thead>
                 <tr>
@@ -196,15 +203,16 @@
                 {% endfor %}
             </tbody>
         </table>
+        </div>
         <div class="pager">
             {% if items_page_obj.has_previous %}
-            <a class="pager-link" href="?status={{ current_status }}&item_page={{ items_page_obj.previous_page_number }}&service_page={{ services_page_obj.number }}">Previous</a>
+            <a class="pager-link" href="?status={{ current_status }}&item_page={{ items_page_obj.previous_page_number }}&service_page={{ services_page_obj.number }}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}">Previous</a>
             {% else %}
             <span class="pager-link disabled">Previous</span>
             {% endif %}
             <span class="pager-link">Page {{ items_page_obj.number }} / {{ items_page_obj.paginator.num_pages }}</span>
             {% if items_page_obj.has_next %}
-            <a class="pager-link" href="?status={{ current_status }}&item_page={{ items_page_obj.next_page_number }}&service_page={{ services_page_obj.number }}">Next</a>
+            <a class="pager-link" href="?status={{ current_status }}&item_page={{ items_page_obj.next_page_number }}&service_page={{ services_page_obj.number }}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}">Next</a>
             {% else %}
             <span class="pager-link disabled">Next</span>
             {% endif %}
@@ -222,6 +230,7 @@
                 <span class="text-12 text-muted">Showing {{ services|length }} on this page</span>
             </div>
         {% if services %}
+            <div class="table-responsive">
             <table class="text-14">
                 <thead>
                     <tr>
@@ -260,15 +269,16 @@
                     {% endfor %}
                 </tbody>
             </table>
+            </div>
             <div class="pager">
                 {% if services_page_obj.has_previous %}
-                <a class="pager-link" href="?status={{ current_status }}&item_page={{ items_page_obj.number }}&service_page={{ services_page_obj.previous_page_number }}">Previous</a>
+                <a class="pager-link" href="?status={{ current_status }}&item_page={{ items_page_obj.number }}&service_page={{ services_page_obj.previous_page_number }}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}">Previous</a>
                 {% else %}
                 <span class="pager-link disabled">Previous</span>
                 {% endif %}
                 <span class="pager-link">Page {{ services_page_obj.number }} / {{ services_page_obj.paginator.num_pages }}</span>
                 {% if services_page_obj.has_next %}
-                <a class="pager-link" href="?status={{ current_status }}&item_page={{ items_page_obj.number }}&service_page={{ services_page_obj.next_page_number }}">Next</a>
+                <a class="pager-link" href="?status={{ current_status }}&item_page={{ items_page_obj.number }}&service_page={{ services_page_obj.next_page_number }}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}">Next</a>
                 {% else %}
                 <span class="pager-link disabled">Next</span>
                 {% endif %}

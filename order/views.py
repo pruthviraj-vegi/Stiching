@@ -253,6 +253,16 @@ class WorkListView(RequiredPermissionMixin, ListView):
         elif status == 'all':
             qs = qs.filter(is_delivered=False, current_stage__name__isnull=False)
 
+        q = self.request.GET.get('q')
+        if q:
+            from django.db.models import Q
+            qs = qs.filter(
+                Q(order__invoice_number__icontains=q) |
+                Q(order__customer__name__icontains=q) |
+                Q(garment_type__name__icontains=q) |
+                Q(item_number__icontains=q)
+            )
+
         return qs.order_by("-is_urgent", "delivery_date")
 
     def get_service_queryset(self):
@@ -270,11 +280,22 @@ class WorkListView(RequiredPermissionMixin, ListView):
             # Show active/in-progress services for all non-delivered tabs.
             qs = qs.filter(is_completed=False)
 
+        q = self.request.GET.get('q')
+        if q:
+            from django.db.models import Q
+            qs = qs.filter(
+                Q(order__invoice_number__icontains=q) |
+                Q(order__customer__name__icontains=q) |
+                Q(service_type__name__icontains=q) |
+                Q(notes__icontains=q)
+            )
+
         return qs.order_by("delivery_date", "-created_at")
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["current_status"] = self.request.GET.get('status', 'pending')
+        context["search_query"] = self.request.GET.get('q', '')
 
         items_qs = self.get_queryset()
         services_qs = self.get_service_queryset()
@@ -727,8 +748,14 @@ class StageAssignView(RequiredPermissionMixin, View):
             raise PermissionDenied("No master selected.")
 
         master = get_object_or_404(get_user_model(), pk=master_id)
-        workflow_svc.assign_to_stage(item, master)
-        messages.success(request, f"Assigned to {master.get_full_name() or master.username}.")
+        try:
+            allow_overwrite = request.user.is_superuser
+            workflow_svc.assign_to_stage(item, master, allow_overwrite=allow_overwrite)
+            messages.success(request, f"Assigned to {master.get_full_name() or master.username}.")
+        except ValidationError as e:
+            messages.error(request, e.message if hasattr(e, 'message') else str(e))
+        except PermissionDenied as e:
+            messages.error(request, str(e))
 
         next_url = request.POST.get("next") or request.GET.get("next")
         if next_url:
@@ -790,6 +817,16 @@ class WorkerTasksView(RequiredPermissionMixin, TemplateView):
         if stage_filter:
             present_tasks = present_tasks.filter(stage__name=stage_filter)
             
+        q = self.request.GET.get('q')
+        if q:
+            from django.db.models import Q
+            present_tasks = present_tasks.filter(
+                Q(order_item__order__invoice_number__icontains=q) |
+                Q(order_item__order__customer__name__icontains=q) |
+                Q(order_item__garment_type__name__icontains=q) |
+                Q(order_item__item_number__icontains=q)
+            )
+            
         context["present_tasks"] = present_tasks
 
         # ── AVAILABLE FOR WORKING (based on user's Groups) ──
@@ -817,6 +854,15 @@ class WorkerTasksView(RequiredPermissionMixin, TemplateView):
         if stage_filter:
             available_items = available_items.filter(current_stage__name=stage_filter)
 
+        if q:
+            from django.db.models import Q
+            available_items = available_items.filter(
+                Q(order__invoice_number__icontains=q) |
+                Q(order__customer__name__icontains=q) |
+                Q(garment_type__name__icontains=q) |
+                Q(item_number__icontains=q)
+            )
+
         context["available_items"] = available_items
         
         # Get stages for filtering
@@ -827,5 +873,6 @@ class WorkerTasksView(RequiredPermissionMixin, TemplateView):
         )
         context["filter_stages"] = (user_stages | present_stages).distinct()
         context["current_stage_filter"] = stage_filter
+        context["search_query"] = q or ""
 
         return context

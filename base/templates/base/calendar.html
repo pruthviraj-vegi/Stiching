@@ -1,0 +1,110 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Calendar - Stitchy{% endblock %}
+
+{% block extra_css %}
+<!-- Google Fonts specifically for calendar design -->
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet" />
+<!-- Calendar Component Styles -->
+<link rel="stylesheet" href="{% static 'css/calendar.css' %}" />
+{% endblock %}
+
+{% block content %}
+<div class="calendar-wrapper" id="calendarWrapper">
+
+  <!-- ── SIDEBAR ── -->
+  <aside class="sidebar" id="sidebar">
+
+    <div class="sidebar-selected-date" id="sidebarDate">
+      <p class="sidebar-date-label">Selected</p>
+      <h2 class="sidebar-date-value" id="selectedDateDisplay">—</h2>
+    </div>
+
+    <div class="sidebar-metric-card" id="sidebarMetricCard">
+      <p class="metric-label">Completed Deliveries</p>
+      <p class="metric-value" id="sidebarSalesAmount">—</p>
+      <div class="metric-bar-wrap">
+        <div class="metric-bar" id="metricBar" style="width:0%"></div>
+      </div>
+      <p class="metric-percentage" id="sidebarMetricPercentage" style="font-size: 0.72rem; color: var(--text-secondary); margin-top: 6px; font-weight: 600; font-family: var(--font-sans-app);">—</p>
+    </div>
+
+    <div class="sidebar-events" id="sidebarEvents">
+      <p class="events-placeholder">Click a date to view its events</p>
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="sidebar-stat">
+        <span class="stat-label">Total / Completed</span>
+        <span class="stat-value" id="monthTotal">—</span>
+      </div>
+      <div class="sidebar-stat">
+        <span class="stat-label">Peak Day</span>
+        <span class="stat-value" id="peakDay">—</span>
+      </div>
+      <div class="sidebar-stat">
+        <span class="stat-label">Avg Deliveries / Day</span>
+        <span class="stat-value" id="avgDay">—</span>
+      </div>
+      <div class="sidebar-stat">
+        <span class="stat-label">Month Tasks Completed</span>
+        <span class="stat-value" id="monthCompleted">—</span>
+      </div>
+      <div class="overall-progress-container-sidebar" style="margin-top: 14px; border-top: 1px dashed var(--border-subtle); padding-top: 14px; display: flex; flex-direction: column; align-items: stretch; gap: 6px;">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <span class="stat-label" style="font-size: 0.72rem; color: var(--text-muted); font-weight: 500; text-transform: uppercase; letter-spacing: 0.05em;">Overall Progress</span>
+          <span class="stat-value" id="overallProgressText" style="font-size: 0.72rem; font-weight: 600; color: var(--text-secondary);">—</span>
+        </div>
+        <div class="overall-progress-track" style="width: 100%; height: 6px; background: var(--border-subtle); border-radius: 3px; overflow: hidden;">
+          <div class="overall-progress-fill" id="overallProgressFill" style="width: 0%; height: 100%; background: var(--success); border-radius: 3px; transition: width 0.4s ease;"></div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ── MAIN ── -->
+  <main class="main-view">
+
+    <!-- Calendar Header -->
+    <header class="cal-header">
+      <div class="cal-nav">
+        <button class="nav-btn" id="prevBtn">&#8592;</button>
+        <div class="cal-title-block">
+          <h1 class="cal-month" id="calMonth">May</h1>
+          <span class="cal-year" id="calYear">2026</span>
+        </div>
+        <button class="nav-btn" id="nextBtn">&#8594;</button>
+      </div>
+      <div class="cal-header-right">
+        <div class="loading-badge" id="loadingBadge">
+          <span class="pulse-dot"></span>
+          <span>Fetching data…</span>
+        </div>
+        <button class="today-btn" id="todayBtn">Today</button>
+      </div>
+    </header>
+
+    <!-- Day Labels -->
+    <div class="day-labels">
+      <span>Sun</span><span>Mon</span><span>Tue</span>
+      <span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
+    </div>
+
+    <!-- Calendar Grid -->
+    <div class="cal-grid" id="calGrid">
+      <!-- Cells injected by JS -->
+    </div>
+
+  </main>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script id="calendar-data" type="application/json">
+  {{ calendar_data_json|safe }}
+</script>
+<!-- Calendar Controller Script -->
+<script src="{% static 'js/calendar.js' %}"></script>
+{% endblock %}

@@ -83,18 +83,6 @@
         box-shadow: 0 1px 3px rgba(0,0,0,0.05);
     }
 
-    /* ── Toast ── */
-    .toast {
-        position: fixed; bottom: 24px; right: 24px;
-        background: #1E1E1E; color: white; padding: 14px 24px;
-        border-radius: var(--radius-md); font-size: 14px; font-family: var(--font-sans);
-        box-shadow: 0 8px 24px rgba(0,0,0,0.25); z-index: 9999;
-        opacity: 0; transform: translateY(12px); transition: all 0.3s ease; pointer-events: none;
-    }
-    .toast.show { opacity: 1; transform: translateY(0); }
-    .toast.error { background: #C62828; }
-    .toast.success { background: #2E7D32; }
-
     .saved-badge {
         display: inline-flex; align-items: center; gap: 6px;
         padding: 4px 12px; background: #E8F5E9; color: #2E7D32;
@@ -197,22 +185,47 @@
         border-bottom: 1px solid var(--border);
     }
     .preview-grid {
-        display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px;
+        display: flex; flex-direction: column; gap: 0;
     }
     .preview-field {
-        display: flex; flex-direction: column; gap: 2px;
+        display: flex; flex-direction: row; align-items: center; gap: 16px;
+        padding: 7px 0;
+        border-bottom: 1px solid var(--border);
+    }
+    .preview-field:last-child {
+        border-bottom: none;
     }
     .preview-label {
-        font-size: 11px; font-weight: 600; color: var(--muted-text); text-transform: uppercase; letter-spacing: 0.3px;
+        font-size: 12px; font-weight: 600; color: var(--muted-text); text-transform: uppercase; letter-spacing: 0.3px;
+        width: 160px; flex-shrink: 0;
     }
     .preview-value {
         font-size: 14px; font-weight: 500; color: #111;
+        flex: 1;
     }
     .preview-value.empty {
         color: var(--muted-text); font-style: italic; font-weight: 400;
     }
+
+    @media (max-width: 640px) {
+        .preview-field {
+            flex-direction: row;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .preview-label {
+            width: auto;
+            min-width: auto;
+            flex-shrink: 0;
+        }
+        .preview-value {
+            text-align: right;
+            flex: 1;
+        }
+    }
     .preview-badge {
-        display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px;
+        display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px;
         border-radius: 4px; font-size: 12px; font-weight: 600;
     }
     .preview-badge.yes { background: #E8F5E9; color: #2E7D32; }
@@ -285,6 +298,9 @@
         position: absolute; top: 18px; left: 40px; height: 2px;
         background: var(--accent); z-index: 1; transition: width 0.3s ease;
     }
+    .wizard-progress.no-line .wizard-progress-bar {
+        display: none;
+    }
     .wizard-step-indicator {
         position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 8px;
         background: var(--bg); padding: 0 10px; cursor: pointer;
@@ -306,6 +322,37 @@
     .wizard-navigation {
         display: flex; justify-content: space-between; margin-top: 24px;
         padding-top: 20px; border-top: 1px solid var(--border);
+    }
+
+    /* ── Responsive: stack garment + measurement row on mobile ── */
+    @media (max-width: 640px) {
+        .garment-row {
+            grid-template-columns: 1fr !important;
+            gap: 12px !important;
+        }
+        .garment-row .btn-filled-accent {
+            width: 100%;
+        }
+        .addon-row {
+            grid-template-columns: 1fr 1fr !important;
+        }
+        .schedule-grid {
+            grid-template-columns: 1fr !important;
+        }
+        .schedule-grid .form-input {
+            width: 100% !important;
+        }
+        .pricing-row {
+            flex-direction: column !important;
+            align-items: stretch !important;
+            gap: 12px !important;
+        }
+        .pricing-row .form-group {
+            width: 100% !important;
+        }
+        .pricing-row .form-group .form-input {
+            width: 100% !important;
+        }
     }
 </style>
 {% endblock %}
@@ -383,7 +430,7 @@
                 <span class="text-12 text-muted font-500">{{ order.customer.name }}</span>
             </div>
             <div class="form-card-body">
-                <div style="display: grid; grid-template-columns: 1fr 1fr auto auto; gap: 12px; align-items: end;">
+                <div class="garment-row" style="display: grid; grid-template-columns: 1fr 1fr auto auto; gap: 12px; align-items: end;">
                     <div class="form-group" style="margin: 0;">
                         <label for="id_garment_type" class="form-label">Garment Type *</label>
                         {{ form.garment_type }}
@@ -465,7 +512,7 @@
                 <span class="form-card-title">Schedule</span>
             </div>
             <div class="form-card-body">
-                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px;">
+                <div class="schedule-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px;">
                     <div class="form-group" style="margin: 0;">
                         <label for="id_delivery_date" class="form-label">Delivery Date</label>
                         {{ form.delivery_date }}
@@ -498,7 +545,7 @@
                 <span class="form-card-title">Pricing</span>
             </div>
             <div class="form-card-body">
-                <div style="display: flex; gap: 24px; align-items: flex-end; flex-wrap: wrap;">
+                <div class="pricing-row" style="display: flex; gap: 24px; align-items: flex-end; flex-wrap: wrap;">
                     <div class="form-group" style="margin: 0; width: 160px;">
                         <label for="id_price" class="form-label">Base Price (₹)</label>
                         {{ form.price }}
@@ -782,8 +829,6 @@
     </div>
 </div>
 
-<!-- Toast -->
-<div class="toast" id="toast"></div>
 {% endblock %}
 
 {% block extra_js %}
@@ -796,15 +841,6 @@
 
     const CUSTOMER_PK = {{ order.customer.pk }};
     const CSRF = document.querySelector('[name=csrfmiddlewaretoken]').value;
-
-    // ── Toast ──
-    function showToast(msg, type) {
-        const t = document.getElementById('toast');
-        t.textContent = msg;
-        t.className = 'toast ' + (type || '');
-        t.classList.add('show');
-        setTimeout(() => t.classList.remove('show'), 3000);
-    }
 
     // ── Collapsible Sections ──
     function toggleSection(name) {
@@ -1014,11 +1050,11 @@
                 inlineContent.style.display = 'block';
             } else {
                 inlineView.style.display = 'none';
-                showToast('Failed to load profile details', 'error');
+                showNotification('Failed to load profile details', 'error');
             }
         } catch (e) {
             inlineView.style.display = 'none';
-            showToast('Failed to load profile details', 'error');
+            showNotification('Failed to load profile details', 'error');
         }
     }
 
@@ -1092,14 +1128,14 @@
             loading.style.display = 'none';
             placeholder.style.display = 'block';
             placeholder.textContent = 'Failed to load fields.';
-            showToast('Failed to load fields', 'error');
+            showNotification('Failed to load fields', 'error');
         }
     }
 
     // ── Save Measurements (AJAX) ──
     async function saveMeasurements() {
         const garmentPk = garmentSelect.value;
-        if (!garmentPk) return showToast('Select a garment type first', 'error');
+        if (!garmentPk) return showNotification('Select a garment type first', 'error');
 
         const btn = document.getElementById('save-measurements-btn');
         btn.style.opacity = '0.6';
@@ -1116,7 +1152,7 @@
 
         if (count === 0) {
             btn.style.opacity = '1'; btn.style.pointerEvents = 'auto';
-            return showToast('Enter at least one value', 'error');
+            return showNotification('Enter at least one value', 'error');
         }
 
         try {
@@ -1128,7 +1164,7 @@
             const data = await res.json();
 
             if (data.ok) {
-                showToast(`Saved ${data.values_saved} measurements → "${data.profile_label}"`, 'success');
+                showNotification(`Saved ${data.values_saved} measurements → "${data.profile_label}"`, 'success');
 
                 const profileSelect = document.getElementById('id_base_measurement');
                 if (profileSelect) {
@@ -1146,11 +1182,11 @@
                     closeMeasurementModal();
                 }, 800);
             } else {
-                showToast(data.error || 'Failed', 'error');
+                showNotification(data.error || 'Failed', 'error');
                 btn.style.opacity = '1'; btn.style.pointerEvents = 'auto';
             }
         } catch (e) {
-            showToast('Failed to save measurements', 'error');
+            showNotification('Failed to save measurements', 'error');
             btn.style.opacity = '1'; btn.style.pointerEvents = 'auto';
         }
     }
@@ -1193,8 +1229,19 @@
         }
 
         // Update Progress Bar Line
-        const progressPercentage = ((currentStep - 1) / (totalSteps - 1)) * 100;
-        document.getElementById('wizard-progress-bar').style.width = progressPercentage + '%';
+        const progressBar = document.getElementById('wizard-progress-bar');
+        const progressPct = ((currentStep - 1) / (totalSteps - 1)) * 100;
+        progressBar.style.width = progressPct + '%';
+        
+        // Hide the connecting line on the final (review) step
+        const wizardProgress = document.querySelector('.wizard-progress');
+        if (wizardProgress) {
+            if (currentStep === totalSteps) {
+                wizardProgress.classList.add('no-line');
+            } else {
+                wizardProgress.classList.remove('no-line');
+            }
+        }
         
         // If it's step 5, render the inline preview
         if (currentStep === 5) {
@@ -1210,19 +1257,19 @@
         if (step === 1) {
             const garment = document.getElementById('id_garment_type').value;
             if (!garment) {
-                return showToast('Please select a Garment Type', 'error');
+                return showNotification('Please select a Garment Type', 'error');
             }
         }
         if (step === 2) {
             const delivery = document.getElementById('id_delivery_date').value;
             if (!delivery) {
-                return showToast('Please set a Delivery Date', 'error');
+                return showNotification('Please set a Delivery Date', 'error');
             }
         }
         if (step === 3) {
             const price = parseFloat(document.getElementById('id_price').value) || 0;
             if (price <= 0) {
-                return showToast('Please enter a Base Price', 'error');
+                return showNotification('Please enter a Base Price', 'error');
             }
         }
         if (step === 4) {
@@ -1230,7 +1277,7 @@
             if (hasDesign && hasDesign.checked) {
                 const workType = document.getElementById('id_design_work_type').value;
                 if (!workType) {
-                    return showToast('Please select a Design Work Type', 'error');
+                    return showNotification('Please select a Design Work Type', 'error');
                 }
             }
         }
@@ -1255,7 +1302,7 @@
             if (currentStep === 1 && step > 1) {
                 const garment = document.getElementById('id_garment_type').value;
                 if (!garment) {
-                    return showToast('Please select a Garment Type before proceeding', 'error');
+                    return showNotification('Please select a Garment Type before proceeding', 'error');
                 }
             }
         }
@@ -1323,6 +1370,16 @@
             </div>
         </div>`;
 
+        // Design Work
+        if (blouse) {
+            html += `<div class="preview-section" style="background: white; padding: 16px; border-radius: 8px; border: 1px solid var(--border); margin-top: 16px;">
+                <div class="preview-section-title">Design Work</div>
+                <div class="preview-grid">
+                    ${pv('Work Type', workType)}
+                </div>
+            </div>`;
+        }
+
         // Pricing
         html += `<div class="preview-section" style="background: white; padding: 16px; border-radius: 8px; border: 1px solid var(--border); margin-top: 16px;">
             <div class="preview-section-title">Pricing & Add-ons</div>
@@ -1341,16 +1398,6 @@
             <span style="font-size: 14px; font-weight: 600; color: var(--accent);">TOTAL</span>
             <span style="font-size: 22px; font-weight: 700; color: #111;">₹${totalPrice.toFixed(2)}</span>
         </div></div>`;
-
-        // Design Work
-        if (blouse) {
-            html += `<div class="preview-section" style="background: white; padding: 16px; border-radius: 8px; border: 1px solid var(--border); margin-top: 16px;">
-                <div class="preview-section-title">Design Work</div>
-                <div class="preview-grid">
-                    ${pv('Work Type', workType)}
-                </div>
-            </div>`;
-        }
 
         // Notes
         if (specialNotes || styleNotes) {

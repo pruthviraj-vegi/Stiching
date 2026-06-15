@@ -82,14 +82,11 @@
     .m-val { font-size: 14px; font-weight: 600; color: var(--accent); }
 
     .media-gallery {
-        display: flex;
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
         gap: 16px;
-        overflow-x: auto;
-        padding-bottom: 8px;
     }
     .media-card {
-        flex: 0 0 auto;
-        width: 180px;
         border: 1px solid var(--border);
         border-radius: var(--radius-md);
         padding: 12px;
@@ -226,6 +223,50 @@
     @media (max-width: 900px) {
         .grid-layout { grid-template-columns: 1fr; }
     }
+
+    @media (max-width: 640px) {
+        .item-header-card {
+            flex-direction: column;
+            gap: 16px;
+            padding: 16px;
+        }
+        .item-header-actions {
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .section-header {
+            padding: 12px 16px;
+        }
+        .section-body {
+            padding: 16px;
+        }
+        .detail-grid {
+            grid-template-columns: 1fr;
+        }
+        .measurements-grid {
+            grid-template-columns: 1fr 1fr;
+        }
+        .media-gallery {
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+        .media-card img {
+            height: 130px;
+        }
+        .workflow-tracker {
+            padding: 16px;
+            gap: 8px;
+        }
+        .wf-step {
+            min-width: 80px;
+        }
+        .wf-label {
+            font-size: 10px;
+        }
+        .wf-info {
+            font-size: 10px;
+        }
+    }
 </style>
 {% endblock %}
 
@@ -257,11 +298,20 @@
                 </h2>
                 <p class="text-14 text-muted" style="margin: 0;">For Order {{ order.invoice_number }} ({{ order.customer.name }})</p>
             </div>
-            <div class="flex items-center gap-8">
+            <div class="flex items-center gap-8 item-header-actions">
                 {% if item.is_urgent %}
                 <span style="font-size: 11px; font-weight: 700; color: #C62828; padding: 4px 10px; background: #FFEBEE; border-radius: 4px;">URGENT</span>
                 {% endif %}
                 <span class="status-pill status-{{ item.overall_status }}">{{ item.overall_status_display }}</span>
+                {% if order.status == 'draft' %}
+                <form method="post" action="{% url 'order:confirm' order.pk %}" style="margin: 0;">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-filled-accent font-sans font-500 text-13 flex items-center gap-6" style="background: #2E7D32; border-color: #2E7D32;">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                        Confirm Order
+                    </button>
+                </form>
+                {% endif %}
                 {% if order.status == 'draft' and not item.is_delivered %}
                 {% if perms.order.change_order or user.is_superuser %}
                 <a href="{% url 'order:item_update' order.pk item.pk %}" class="btn btn-outline-accent font-sans font-500 text-13 flex items-center gap-6" style="text-decoration: none;">

@@ -1,11 +1,16 @@
 """
 View file for base app
 """
+import datetime
+import calendar
+import json
 from django.contrib.auth.views import LoginView
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.contrib import messages
 from django.urls import reverse_lazy
 from django.views.generic import TemplateView
+from django.http import JsonResponse
+from django.views import View
 
 from base.decorators import RequiredPermissionMixin
 
@@ -25,6 +30,156 @@ class HomeView(RequiredPermissionMixin, TemplateView):
         context = super().get_context_data(**kwargs)
         context["user"] = self.request.user
         return context
+
+
+class CalendarView(RequiredPermissionMixin, TemplateView):
+    """Calendar page."""
+
+    required_permission = "order.view_order"
+    template_name = "base/calendar.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        
+        # Get year and month from GET parameters, default to today
+        today = datetime.date.today()
+        try:
+            year = int(self.request.GET.get("year", today.year))
+            month = int(self.request.GET.get("month", today.month))
+        except ValueError:
+            year = today.year
+            month = today.month
+
+        # Normalize month boundaries
+        if month < 1:
+            month = 12
+            year -= 1
+        elif month > 12:
+            month = 1
+            year += 1
+
+        context["year"] = year
+        context["month"] = month
+        context["month_0"] = month - 1
+
+        # Calculate start and end dates of the month
+        _, num_days = calendar.monthrange(year, month)
+        start_date = datetime.date(year, month, 1)
+        end_date = datetime.date(year, month, num_days)
+
+        # Import models locally to avoid circular imports
+        from order.models import OrderItem, OrderService
+
+        # Fetch all OrderItems due in this month
+        order_items = OrderItem.objects.filter(
+            is_deleted=False,
+            delivery_date__range=(start_date, end_date)
+        ).select_related("order", "order__customer", "garment_type", "current_stage")
+
+        # Fetch all OrderServices due in this month
+        order_services = OrderService.objects.filter(
+            order__is_deleted=False,
+            delivery_date__range=(start_date, end_date)
+        ).select_related("order", "order__customer", "service_type")
+
+        # Build date dict initialized for each day of the month
+        calendar_data = {}
+        for day in range(1, num_days + 1):
+            key = f"{year}-{month:02d}-{day:02d}"
+            calendar_data[key] = {
+                "amount": 0,
+                "completed": 0,
+                "events": []
+            }
+
+        # Process Order Items
+        for item in order_items:
+            key = item.delivery_date.strftime("%Y-%m-%d")
+            if key not in calendar_data:
+                continue
+
+            # Classify status (Ready or Delivered is completed, everything else is in process)
+            is_done = item.is_delivered or (
+                item.current_stage and item.current_stage.name in ["Ready", "Delivered"]
+            )
+
+            status_text = "Ready" if (item.current_stage and item.current_stage.name == "Ready") else (
+                "Delivered" if item.is_delivered else item.overall_status_display
+            )
+
+            event = {
+                "time": f"Item: {item.item_number or item.order.invoice_number}",
+                "title": f"{item.garment_type.name} ({status_text})",
+                "sub": item.order.customer.name,
+                "type": "success" if is_done else "danger"
+            }
+
+            calendar_data[key]["amount"] += 1
+            if is_done:
+                calendar_data[key]["completed"] += 1
+            calendar_data[key]["events"].append(event)
+
+        # Process Order Services
+        for service in order_services:
+            key = service.delivery_date.strftime("%Y-%m-%d")
+            if key not in calendar_data:
+                continue
+
+            event = {
+                "time": f"Service: {service.order.invoice_number}",
+                "title": f"{service.service_type.name} ({'Completed' if service.is_completed else 'In Process'})",
+                "sub": service.order.customer.name,
+                "type": "success" if service.is_completed else "danger"
+            }
+
+            calendar_data[key]["amount"] += 1
+            if service.is_completed:
+                calendar_data[key]["completed"] += 1
+            calendar_data[key]["events"].append(event)
+
+        # Serialize to JSON script context
+        context["calendar_data_json"] = json.dumps({
+            "year": year,
+            "month": month - 1,  # 0-based for JS
+            "data": calendar_data
+        })
+
+        context["user"] = self.request.user
+        return context
+
+
+class CalendarStatsAPIView(RequiredPermissionMixin, View):
+    """API endpoint to get overall calendar tasks/deliveries statistics."""
+    required_permission = "order.view_order"
+
+    def get(self, request, *args, **kwargs):
+        # Import models locally to avoid circular imports
+        from order.models import OrderItem, OrderService
+        from django.db.models import Q
+
+        total_items = OrderItem.objects.filter(is_deleted=False).count()
+        completed_items = OrderItem.objects.filter(
+            is_deleted=False
+        ).filter(
+            Q(is_delivered=True) | Q(current_stage__name__in=["Ready", "Delivered"])
+        ).distinct().count()
+
+        total_services = OrderService.objects.filter(order__is_deleted=False).count()
+        completed_services = OrderService.objects.filter(
+            order__is_deleted=False,
+            is_completed=True
+        ).count()
+
+        overall_total = total_items + total_services
+        overall_completed = completed_items + completed_services
+        overall_pct = (overall_completed / overall_total * 100) if overall_total > 0 else 0
+
+        return JsonResponse({
+            "overall_total": overall_total,
+            "overall_completed": overall_completed,
+            "overall_pct": round(overall_pct, 1)
+        })
+
 
 
 class CustomLoginView(LoginView):

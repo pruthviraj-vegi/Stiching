@@ -79,6 +79,21 @@
 
 {% block utility_bar %}
 <div class="utility-bar flex items-center justify-between">
+    <form method="GET" class="search-wrapper" style="display: flex; align-items: center; margin: 0;">
+        {% if current_stage_filter %}
+        <input type="hidden" name="stage" value="{{ current_stage_filter }}">
+        {% endif %}
+        <div class="search-icon-wrapper" style="pointer-events: none;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-muted">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+        </div>
+        <input type="text" name="q" value="{{ search_query }}" placeholder="Search tasks..." class="search-input" style="outline: none;" />
+        {% if search_query %}
+        <a href="?{% if current_stage_filter %}stage={{ current_stage_filter|urlencode }}{% endif %}" style="margin-left: 8px; color: var(--muted-text); font-size: 13px; text-decoration: none;">Clear</a>
+        {% endif %}
+    </form>
     <div class="breadcrumb text-14">
         <a href="{% url 'base:home' %}">Home</a>
         <span class="breadcrumb-slash text-muted">/</span>
@@ -93,11 +108,11 @@
     {% if filter_stages %}
     <div class="filters" style="margin-bottom: 24px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
         <span style="font-size: 14px; font-weight: 600; color: var(--muted-text); text-transform: uppercase; margin-right: 8px;">Filter by Task:</span>
-        <a href="?" class="btn btn-sm {% if not current_stage_filter %}btn-filled-accent{% else %}btn-outline-accent{% endif %}">
+        <a href="?{% if search_query %}q={{ search_query|urlencode }}{% endif %}" class="btn btn-sm {% if not current_stage_filter %}btn-filled-accent{% else %}btn-outline-accent{% endif %}">
             All Tasks
         </a>
         {% for stage in filter_stages %}
-        <a href="?stage={{ stage.name|urlencode }}" class="btn btn-sm {% if current_stage_filter == stage.name %}btn-filled-accent{% else %}btn-outline-accent{% endif %}">
+        <a href="?stage={{ stage.name|urlencode }}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}" class="btn btn-sm {% if current_stage_filter == stage.name %}btn-filled-accent{% else %}btn-outline-accent{% endif %}">
             {{ stage.name }}
         </a>
         {% endfor %}

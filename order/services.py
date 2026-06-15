@@ -29,7 +29,7 @@ class WorkflowService:
 
     # ── assign ────────────────────────────────
     @staticmethod
-    def assign_to_stage(item, master):
+    def assign_to_stage(item, master, allow_overwrite=True):
         """
         Assign *master* to the current stage of *item*.
 
@@ -37,10 +37,12 @@ class WorkflowService:
           - Item's order is not Draft.
           - Item has a current stage.
           - Master belongs to the stage's role group.
+          - If not allow_overwrite, checks if already assigned to someone else.
 
         Returns the OrderItemStageHistory row.
         """
-        from .models import OrderItemStageHistory
+        from .models import OrderItem, OrderItemStageHistory
+        from django.db import transaction
 
         if item.order.status == "draft":
             raise PermissionDenied("Cannot assign tasks to an order in Draft state.")
@@ -54,15 +56,30 @@ class WorkflowService:
                     f"Selected user is not in the '{item.current_stage.role.name}' group."
                 )
 
-        history, created = OrderItemStageHistory.objects.get_or_create(
-            order_item=item,
-            stage=item.current_stage,
-            completed_at__isnull=True,
-            defaults={"assigned_to": master},
-        )
-        if not created:
-            history.assigned_to = master
-            history.save(update_fields=["assigned_to"])
+        with transaction.atomic():
+            # Lock the OrderItem to prevent concurrent write race conditions
+            locked_item = OrderItem.objects.select_for_update().get(pk=item.pk)
+            
+            # Get the current open history record for this stage
+            history = OrderItemStageHistory.objects.filter(
+                order_item=locked_item,
+                stage=locked_item.current_stage,
+                completed_at__isnull=True
+            ).select_for_update().last()
+
+            if history:
+                if history.assigned_to and history.assigned_to != master:
+                    if not allow_overwrite:
+                        raise ValidationError("This task has already been claimed or assigned to another worker.")
+                
+                history.assigned_to = master
+                history.save(update_fields=["assigned_to"])
+            else:
+                history = OrderItemStageHistory.objects.create(
+                    order_item=locked_item,
+                    stage=locked_item.current_stage,
+                    assigned_to=master
+                )
 
         return history
 
