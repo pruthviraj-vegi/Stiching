@@ -125,7 +125,7 @@
         </div>
 
         <div class="filter-tabs">
-            <a href="?status=pending{% if search_query %}&q={{ search_query|urlencode }}{% endif %}" class="filter-tab {% if current_status == 'pending' %}active{% endif %}">Pending</a>
+            <a href="?status=unassigned{% if search_query %}&q={{ search_query|urlencode }}{% endif %}" class="filter-tab {% if current_status == 'unassigned' %}active{% endif %}">Awaiting Assignment</a>
             <a href="?status=all{% if search_query %}&q={{ search_query|urlencode }}{% endif %}" class="filter-tab {% if current_status == 'all' %}active{% endif %}">All Working</a>
             <div style="width: 2px; background: var(--border); border-radius: 2px; margin: 0 4px;"></div>
             <a href="?status=cutting{% if search_query %}&q={{ search_query|urlencode }}{% endif %}" class="filter-tab {% if current_status == 'cutting' %}active{% endif %}">Cutting</a>

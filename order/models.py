@@ -475,6 +475,18 @@ class OrderItem(SoftDeleteModel):
             return False
 
     @property
+    def current_assignee(self):
+        """Return the user currently assigned to this item's active stage, or None."""
+        if not self.current_stage:
+            return None
+        history = self.stage_history.filter(
+            stage=self.current_stage,
+            completed_at__isnull=True,
+            assigned_to__isnull=False,
+        ).select_related("assigned_to").last()
+        return history.assigned_to if history else None
+
+    @property
     def sample_thumbnail_url(self):
         return get_thumbnail_url(self, "sample_image")
 

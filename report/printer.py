@@ -1,0 +1,289 @@
+"""
+ESC/POS thermal receipt printer service.
+
+Sends receipt data directly to the network printer,
+bypassing HTML rendering entirely.
+Uses python-escpos to format and transmit the receipt.
+
+Printer: 80mm thermal (48 characters per line at font A)
+
+python-escpos 3.x set() parameters:
+    align, font, bold, underline, width, height, density,
+    invert, smooth, flip, normal_textsize, double_width,
+    double_height, custom_size
+
+Key behaviour: set() only sends commands for params you
+explicitly pass — unset params remain at their last value.
+Use normal_textsize=True to reset from double_width/double_height.
+"""
+
+import logging
+from django.conf import settings
+from escpos.printer import Network
+
+logger = logging.getLogger(__name__)
+
+# 80mm thermal printer = 48 characters per line (font A)
+LINE_WIDTH = 48
+
+
+def _get_printer():
+    """Create and return a Network printer connection."""
+    host = getattr(settings, "PRINTER_HOST", "192.168.1.190")
+    port = getattr(settings, "PRINTER_PORT", 9100)
+    timeout = getattr(settings, "PRINTER_TIMEOUT", 10)
+    return Network(host, port=port, timeout=timeout)
+
+
+def _format_line(left, right="", width=LINE_WIDTH):
+    """Format a left-right justified line within the given width."""
+    if not right:
+        return left[:width]
+    space = width - len(left) - len(right)
+    if space < 1:
+        left = left[: width - len(right) - 1]
+        space = 1
+    return f"{left}{' ' * space}{right}"
+
+
+def _format_cols(qty, name, price, width=LINE_WIDTH):
+    """Format a 3-column row: Qty(4) | Item(flexible) | Amount(12)."""
+    col_qty = str(qty).ljust(4)
+    col_price = str(price).rjust(12)
+    col_name_width = width - 4 - 12
+    col_name = name[:col_name_width].ljust(col_name_width)
+    return f"{col_qty}{col_name}{col_price}"
+
+
+def _dashed_line(width=LINE_WIDTH):
+    """Return a dashed separator line."""
+    return "-" * width
+
+
+def _double_line(width=LINE_WIDTH):
+    """Return a double-line separator."""
+    return "=" * width
+
+
+def print_order_receipt(order):
+    """
+    Print a receipt for the given Order instance.
+
+    Connects to the thermal printer, formats the receipt
+    with header, items, services, total, and footer,
+    then sends it directly. No HTML involved.
+
+    Args:
+        order: Order model instance (with related items/services prefetched)
+
+    Returns:
+        dict: {"success": True/False, "message": str}
+    """
+    try:
+        p = _get_printer()
+
+        # ── Store Header (large text, centered) ──
+        p.set(align="center", bold=True, double_height=True, double_width=True)
+        p.text("Perfect Fit\n")
+
+        # Reset to normal size for address
+        p.set(align="center", bold=False, normal_textsize=True)
+        p.text("Main Road Hunsagi\n")
+        p.text("Yadgir District 585215\n")
+        p.text("Ph: +91 9448215140\n")
+
+        p.set(align="left")
+        p.text(f"{_double_line()}\n")
+
+        # ── Invoice Info (full width, left-aligned) ──
+        p.text(_format_line("Inv No : " + order.invoice_number,
+                            "Date: " + order.order_date.strftime("%d-%m-%Y")) + "\n")
+
+        customer_name = order.customer.name
+        if len(customer_name) > 28:
+            customer_name = customer_name[:28]
+        p.text(_format_line("Cust   : " + customer_name,
+                            "Ph: " + str(order.customer.phone_number)) + "\n")
+
+        p.text(f"{_dashed_line()}\n")
+
+        # ── Column Headers ──
+        p.set(bold=True)
+        p.text(_format_cols("Qty", "Item", "Amount") + "\n")
+        p.set(bold=False)
+        p.text(f"{_dashed_line()}\n")
+
+        # ── Order Items ──
+        items = order.items.filter(is_deleted=False).select_related("garment_type")
+        for item in items:
+            garment_name = item.garment_type.name
+            price_str = str(item.final_price)
+            p.text(_format_cols(1, garment_name, price_str) + "\n")
+
+            # Item number on next line (smaller font, indented)
+            p.set(font="b")
+            p.text(f"    {item.item_number}\n")
+            p.set(font="a")
+
+        # ── Order Services ──
+        services = order.services.all().select_related("service_type")
+        for service in services:
+            svc_name = service.service_type.name
+            price_str = str(service.total_price)
+            p.text(_format_cols(service.quantity, svc_name, price_str) + "\n")
+
+        # ── Total ──
+        p.text(f"{_double_line()}\n")
+        p.set(bold=True, double_height=True)
+        total_str = f"Rs.{order.total_amount}"
+        p.text(_format_line("TOTAL", total_str) + "\n")
+
+        # Reset to normal
+        p.set(bold=False, normal_textsize=True)
+        p.text(f"{_double_line()}\n")
+
+        # ── Footer ──
+        p.set(align="center")
+        p.text("\n")
+        p.text("Thank You!\n")
+        p.text("Visit Again\n")
+        p.text("\n\n")
+
+        # Cut the paper
+        p.cut()
+        p.close()
+
+        logger.info("Receipt printed successfully for order %s", order.invoice_number)
+        return {"success": True, "message": f"Receipt printed for {order.invoice_number}"}
+
+    except OSError as e:
+        logger.error("Printer connection failed: %s", e)
+        return {
+            "success": False,
+            "message": f"Printer connection failed: {e}. Check if the printer is on and connected.",
+        }
+    except Exception as e:
+        logger.error("Receipt printing failed for order %s: %s", order.invoice_number, e)
+        return {"success": False, "message": f"Print failed: {e}"}
+
+
+def _dotted_fill(label, value, width=LINE_WIDTH):
+    """Format a label....value line with dot-fill between them."""
+    label_str = str(label)
+    value_str = str(value)
+    dots_len = width - len(label_str) - len(value_str) - 2  # 2 for spaces
+    if dots_len < 3:
+        label_str = label_str[: width - len(value_str) - 5]
+        dots_len = 3
+    return f"{label_str} {'.' * dots_len} {value_str}"
+
+
+def print_item_measurements(order_item):
+    """
+    Print measurements for an OrderItem to the thermal printer.
+
+    Layout matches the item report design:
+      - Header: "Measurements"
+      - Item info: item number, garment type, order, customer, delivery date
+      - Measurement table: label ..... value (in)
+      - Notes section (style + special)
+      - Print timestamp
+
+    Args:
+        order_item: OrderItem model instance with base_measurement prefetched
+
+    Returns:
+        dict: {"success": True/False, "message": str}
+    """
+    try:
+        p = _get_printer()
+
+        # ── Header ──
+        p.set(align="center", bold=True, double_height=True, double_width=True)
+        p.text("Measurements\n")
+
+        p.set(align="left", bold=False, normal_textsize=True)
+        p.text(f"{_double_line()}\n")
+
+        # ── Item Info ──
+        p.text(_format_line(
+            f"Item   : {order_item.item_number}",
+            order_item.garment_type.name
+        ) + "\n")
+        p.text(_format_line(
+            f"Order  : {order_item.order.invoice_number}",
+            f"Cust: {order_item.order.customer.name[:20]}"
+        ) + "\n")
+        if order_item.delivery_date:
+            p.text(f"Dlvry  : {order_item.delivery_date.strftime('%d-%m-%Y')}\n")
+
+        p.text(f"{_dashed_line()}\n")
+
+        # ── Column Headers ──
+        p.set(bold=True)
+        p.text(_format_line("BODY PART", "VAL(in)") + "\n")
+        p.set(bold=False)
+        p.text(f"{_dashed_line()}\n")
+
+        # ── Measurements ──
+        if order_item.base_measurement:
+            m_values = (
+                order_item.base_measurement.values
+                .select_related("field")
+                .order_by("field__garment_links__display_order")
+            )
+            for m_val in m_values:
+                label = m_val.field.display_label
+                value = str(m_val.value)
+                p.text(_dotted_fill(label, value) + "\n")
+
+            if not m_values.exists():
+                p.set(align="center")
+                p.text("\nNo measurements\n\n")
+                p.set(align="left")
+        else:
+            p.set(align="center")
+            p.text("\nNo measurements linked\n\n")
+            p.set(align="left")
+
+        # ── Notes ──
+        if order_item.style_notes or order_item.special_notes:
+            p.text(f"{_dashed_line()}\n")
+            p.set(bold=True)
+            p.text("Notes:\n")
+            p.set(bold=False)
+            if order_item.style_notes:
+                # Word-wrap long notes to fit line width
+                note = f"- {order_item.style_notes}"
+                while note:
+                    p.text(note[:LINE_WIDTH] + "\n")
+                    note = note[LINE_WIDTH:]
+            if order_item.special_notes:
+                note = f"- {order_item.special_notes}"
+                while note:
+                    p.text(note[:LINE_WIDTH] + "\n")
+                    note = note[LINE_WIDTH:]
+
+        # ── Footer ──
+        p.text(f"{_dashed_line()}\n")
+        p.set(align="center")
+        from django.utils import timezone
+        p.text(f"Printed: {timezone.now().strftime('%d-%m-%Y %H:%M')}\n")
+        p.text("\n\n")
+
+        p.cut()
+        p.close()
+
+        logger.info("Measurements printed for item %s", order_item.item_number)
+        return {"success": True, "message": f"Measurements printed for {order_item.item_number}"}
+
+    except OSError as e:
+        logger.error("Printer connection failed: %s", e)
+        return {
+            "success": False,
+            "message": f"Printer connection failed: {e}. Check if the printer is on and connected.",
+        }
+    except Exception as e:
+        logger.error("Measurement printing failed for item %s: %s", order_item.item_number, e)
+        return {"success": False, "message": f"Print failed: {e}"}
+

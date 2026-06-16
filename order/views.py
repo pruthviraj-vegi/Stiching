@@ -188,13 +188,20 @@ class OrderConfirmView(RequiredPermissionMixin, View):
             confirmed = order_svc.confirm(order)
             if confirmed:
                 messages.success(request, "Order confirmed successfully.")
+                # Auto-print receipt to thermal printer
+                from report.printer import print_order_receipt
+                result = print_order_receipt(order)
+                if result["success"]:
+                    messages.info(request, "Receipt sent to printer.")
+                else:
+                    messages.warning(request, f"Receipt print failed: {result['message']}")
         except ValidationError as e:
             messages.error(request, str(e.message) if hasattr(e, 'message') else str(e))
             return redirect("order:detail", pk=pk)
         except Exception:
             messages.error(request, "Unable to confirm order due to an unexpected error.")
             return redirect("order:detail", pk=pk)
-        return redirect("report:order_report", pk=pk)
+        return redirect("order:detail", pk=pk)
 
 
 # ─────────────────────────────────────────────
@@ -217,7 +224,7 @@ class WorkListView(RequiredPermissionMixin, ListView):
         return super().dispatch(request, *args, **kwargs)
 
     def get_queryset(self):
-        status = self.request.GET.get('status', 'pending')
+        status = self.request.GET.get('status', 'unassigned')
 
         # Base: all work items (not just ones with design work)
         qs = (
@@ -230,8 +237,18 @@ class WorkListView(RequiredPermissionMixin, ListView):
             .prefetch_related("stage_history__assigned_to")
         )
 
-        if status == 'pending':
-            qs = qs.filter(current_stage__name="Pending", is_delivered=False)
+        if status == 'unassigned':
+            # Items in active production stages (confirmed orders) with no worker assigned
+            qs = qs.filter(
+                order__status=Order.Status.CONFIRMED,
+                is_delivered=False,
+                current_stage__role__isnull=False,  # only stages that need a worker
+            ).exclude(
+                # Exclude items that already have an active assignment
+                stage_history__stage=models.F("current_stage"),
+                stage_history__completed_at__isnull=True,
+                stage_history__assigned_to__isnull=False,
+            )
         elif status == 'maggam':
             qs = qs.filter(design_work__work_type=DesignWork.WorkType.MAGGAM, is_delivered=False)
         elif status == 'machine':
@@ -266,7 +283,7 @@ class WorkListView(RequiredPermissionMixin, ListView):
         return qs.order_by("-is_urgent", "delivery_date")
 
     def get_service_queryset(self):
-        status = self.request.GET.get('status', 'pending')
+        status = self.request.GET.get('status', 'unassigned')
 
         qs = (
             OrderService.objects
@@ -294,7 +311,7 @@ class WorkListView(RequiredPermissionMixin, ListView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["current_status"] = self.request.GET.get('status', 'pending')
+        context["current_status"] = self.request.GET.get('status', 'unassigned')
         context["search_query"] = self.request.GET.get('q', '')
 
         items_qs = self.get_queryset()
@@ -423,6 +440,7 @@ class OrderItemCreateView(RequiredPermissionMixin, CreateView):
             with transaction.atomic():
                 response = super().form_valid(form)
                 order_item_svc.save_design_work(self.object, form.cleaned_data)
+                order_item_svc.initialize_workflow(self.object)
                 order_item_svc.save_addons_from_post(self.object, self.request.POST)
                 order_item_svc.save_design_images(self.object, self.request.FILES.getlist("design_images"))
                 # Recalculate order total after adding item
@@ -876,3 +894,5 @@ class WorkerTasksView(RequiredPermissionMixin, TemplateView):
         context["search_query"] = q or ""
 
         return context
+
+

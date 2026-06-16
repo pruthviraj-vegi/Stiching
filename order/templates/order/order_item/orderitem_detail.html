@@ -320,10 +320,13 @@
                 </a>
                 {% endif %}
                 {% endif %}
-                <a href="{% url 'report:item_report' item.pk %}" target="_blank" class="btn btn-outline-accent font-sans font-500 text-13 flex items-center gap-6" style="text-decoration: none;">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
-                    Print Measurements
-                </a>
+                <form method="post" action="{% url 'report:print_measurements' item.pk %}" style="margin:0;">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-filled-accent font-sans font-500 text-13 flex items-center gap-6" style="border: none; cursor: pointer;">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+                        Print Measurements
+                    </button>
+                </form>
                 <a href="{% url 'order:detail' order.pk %}" class="btn btn-outline-accent font-sans font-500 text-13" style="text-decoration: none;">← Back</a>
             </div>
         </div>
@@ -480,10 +483,13 @@
                         {% endif %}
                     </div>
                     {% if item.base_measurement %}
-                    <a href="{% url 'report:item_report' item.pk %}" target="_blank" class="btn btn-outline-accent font-sans font-500 text-13 flex items-center gap-6" style="text-decoration: none; padding: 4px 12px;">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
-                        Print
-                    </a>
+                    <form method="post" action="{% url 'report:print_measurements' item.pk %}" style="margin:0;">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-filled-accent font-sans font-500 text-13 flex items-center gap-6" style="border: none; cursor: pointer; padding: 4px 12px;">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+                            Print
+                        </button>
+                    </form>
                     {% endif %}
                 </div>
                 <div class="section-body">

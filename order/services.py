@@ -220,11 +220,50 @@ class OrderOpsService:
 class OrderItemService:
     """
     Centralised helpers for creating/updating OrderItem
-    sub-objects: add-ons, design work, design images.
+    sub-objects: add-ons, design work, design images, workflow init.
 
     These replace the duplicated `_save_*` private methods
     that existed in both Create and Update views.
     """
+
+    # ── workflow initialisation ────────────────
+    @staticmethod
+    def initialize_workflow(item):
+        """
+        Set the default workflow and starting stage for a newly created item.
+
+        - If item already has a workflow (e.g. set by save_design_work for
+          maggam/machine), only ensures current_stage is set to 'Pending'.
+        - If item has no workflow, assigns 'Direct Flow' and sets current_stage
+          to 'Pending'.
+
+        Must be called AFTER save_design_work (which may set a specific workflow).
+        """
+        from .models import Workflow, Stage, OrderItemStageHistory
+
+        pending_stage = Stage.objects.filter(name="Pending").first()
+        if not pending_stage:
+            return  # safety — seed data missing
+
+        if not item.workflow:
+            # Default to Direct Flow for items without design work
+            default_wf = Workflow.objects.filter(name="Direct Flow").first()
+            if default_wf:
+                item.workflow = default_wf
+
+        if not item.current_stage:
+            item.current_stage = pending_stage
+
+        item.save(update_fields=["workflow", "current_stage", "updated_at"])
+
+        # Create initial stage history entry
+        if not OrderItemStageHistory.objects.filter(
+            order_item=item, stage=pending_stage
+        ).exists():
+            OrderItemStageHistory.objects.create(
+                order_item=item,
+                stage=pending_stage,
+            )
 
     # ── add-ons ───────────────────────────────
     @staticmethod
@@ -278,6 +317,11 @@ class OrderItemService:
         if not has_dw:
             if is_update:
                 DesignWork.objects.filter(order_item=item).delete()
+                # Revert workflow back to Direct Flow
+                wf = Workflow.objects.filter(name="Direct Flow").first()
+                if wf:
+                    item.workflow = wf
+                    item.save(update_fields=["workflow"])
             return None
 
         work_type = cleaned_data["design_work_type"]
@@ -305,7 +349,7 @@ class OrderItemService:
                 dw.design_image = design_img
                 dw.save(update_fields=["design_image"])
 
-        # Auto-switch workflow
+        # Auto-switch workflow (current_stage will be set by initialize_workflow)
         if work_type == DesignWork.WorkType.MAGGAM:
             wf = Workflow.objects.filter(name="Maggam Flow").first()
         else:

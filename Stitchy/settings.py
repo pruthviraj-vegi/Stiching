@@ -172,6 +172,12 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 AUTH_USER_MODEL = "user.CustomUser"
 
 
+# ── Thermal Printer (ESC/POS) ──
+PRINTER_HOST = config("PRINTER_HOST", default="192.168.1.190")
+PRINTER_PORT = config("PRINTER_PORT", default=9100, cast=int)
+PRINTER_TIMEOUT = config("PRINTER_TIMEOUT", default=10, cast=int)
+
+
 # Admin Security
 ADMIN_URL = config("ADMIN_URL", default="admin/")  # Allow customizing admin URL
 
