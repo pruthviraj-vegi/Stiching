@@ -272,7 +272,6 @@ class WorkListView(RequiredPermissionMixin, ListView):
 
         q = self.request.GET.get('q')
         if q:
-            from django.db.models import Q
             qs = qs.filter(
                 Q(order__invoice_number__icontains=q) |
                 Q(order__customer__name__icontains=q) |
@@ -299,7 +298,6 @@ class WorkListView(RequiredPermissionMixin, ListView):
 
         q = self.request.GET.get('q')
         if q:
-            from django.db.models import Q
             qs = qs.filter(
                 Q(order__invoice_number__icontains=q) |
                 Q(order__customer__name__icontains=q) |
@@ -384,9 +382,7 @@ class OrderItemDetailView(RequiredPermissionMixin, DetailView):
 
         # Get eligible masters for current stage (from Groups)
         if self.object.current_stage and self.object.current_stage.role:
-            from django.contrib.auth import get_user_model
-            User = get_user_model()
-            context["stage_masters"] = User.objects.filter(
+            context["stage_masters"] = get_user_model().objects.filter(
                 is_active=True,
                 groups=self.object.current_stage.role,
             )
@@ -405,7 +401,6 @@ class OrderItemCreateView(RequiredPermissionMixin, CreateView):
     template_name = "order/order_item/orderitem_form.html"
 
     def dispatch(self, request, *args, **kwargs):
-        from django.shortcuts import get_object_or_404
         order = get_object_or_404(Order, pk=self.kwargs["order_pk"])
         if order.status != Order.Status.DRAFT:
             raise PermissionDenied("Cannot add items to an order that is not in Draft status.")
@@ -576,7 +571,6 @@ class OrderServiceCreateView(RequiredPermissionMixin, CreateView):
     template_name = "order/order_service/orderservice_form.html"
 
     def dispatch(self, request, *args, **kwargs):
-        from django.shortcuts import get_object_or_404
         order = get_object_or_404(Order, pk=self.kwargs["order_pk"])
         if order.status != Order.Status.DRAFT:
             raise PermissionDenied("Cannot add services to an order that is not in Draft status.")
@@ -837,7 +831,6 @@ class WorkerTasksView(RequiredPermissionMixin, TemplateView):
             
         q = self.request.GET.get('q')
         if q:
-            from django.db.models import Q
             present_tasks = present_tasks.filter(
                 Q(order_item__order__invoice_number__icontains=q) |
                 Q(order_item__order__customer__name__icontains=q) |
@@ -873,7 +866,6 @@ class WorkerTasksView(RequiredPermissionMixin, TemplateView):
             available_items = available_items.filter(current_stage__name=stage_filter)
 
         if q:
-            from django.db.models import Q
             available_items = available_items.filter(
                 Q(order__invoice_number__icontains=q) |
                 Q(order__customer__name__icontains=q) |

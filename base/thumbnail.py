@@ -42,12 +42,16 @@ def generate_thumbnail_bytes(image_field_file, max_dim=300, quality=80):
     try:
         img = Image.open(image_field_file)
         img = img.convert("RGB")
-        img.thumbnail((max_dim, max_dim), Image.LANCZOS)
+        try:
+            resample_filter = Image.Resampling.LANCZOS
+        except AttributeError:
+            resample_filter = getattr(Image, "LANCZOS", getattr(Image, "ANTIALIAS", 1))
+        img.thumbnail((max_dim, max_dim), resample_filter)
         buffer = BytesIO()
         img.save(buffer, format="WEBP", quality=quality)
         buffer.seek(0)
         return buffer
-    except Exception:
+    except Exception:  # pylint: disable=broad-exception-caught
         logger.warning("Failed to generate thumbnail", exc_info=True)
         return None
 
@@ -105,7 +109,7 @@ def delete_thumbnail(instance, field_name):
             object_id=instance.pk,
             field_name=field_name,
         ).delete()
-    except Exception:
+    except Exception:  # pylint: disable=broad-exception-caught
         logger.warning("Failed to delete thumbnail", exc_info=True)
 
 
@@ -119,7 +123,7 @@ def delete_all_thumbnails(instance):
             content_type=content_type,
             object_id=instance.pk,
         ).delete()
-    except Exception:
+    except Exception:  # pylint: disable=broad-exception-caught
         logger.warning("Failed to delete all thumbnails", exc_info=True)
 
 
@@ -198,7 +202,7 @@ def prefetch_thumbnails(instances, model_cls=None):
 
     # Attach cache to each instance.
     for inst in instances:
-        inst._thumbnail_cache = lookup.get(inst.pk, {})
+        inst._thumbnail_cache = lookup.get(inst.pk, {})  # pylint: disable=protected-access
 
     return instances
 

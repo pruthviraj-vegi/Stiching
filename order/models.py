@@ -412,10 +412,8 @@ class OrderItem(SoftDeleteModel):
     @property
     def design_total(self):
         """Sum of design work amount."""
-        try:
-            return self.design_work.amount
-        except DesignWork.DoesNotExist:
-            return 0
+        design = getattr(self, "design_work", None)
+        return design.amount if design else 0
 
     @property
     def final_price(self):
@@ -469,10 +467,7 @@ class OrderItem(SoftDeleteModel):
     @property
     def has_design_work(self):
         """Check if this item has design work."""
-        try:
-            return self.design_work is not None
-        except DesignWork.DoesNotExist:
-            return False
+        return getattr(self, "design_work", None) is not None
 
     @property
     def current_assignee(self):

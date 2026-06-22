@@ -120,6 +120,10 @@
             {% if perms.user.view_customuser %}
             <a href="{% url 'user:list' %}" class="nav-link {% if request.resolver_match.app_name == 'user' %}active{% endif %}">Users</a>
             {% endif %}
+
+            {% if perms.setting.view_shop %}
+            <a href="{% url 'setting:list' %}" class="nav-link {% if request.resolver_match.app_name == 'setting' %}active{% endif %}">Settings</a>
+            {% endif %}
         </div>
         
         <!-- Optional Utility Bar can be added by extending templates if needed -->

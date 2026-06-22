@@ -58,6 +58,7 @@ INSTALLED_APPS = [
     "measurement",
     "order",
     "report",
+    "setting",
 ]
 
 # Session-based auth redirects
@@ -170,12 +171,6 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 # Custom User Model
 AUTH_USER_MODEL = "user.CustomUser"
-
-
-# ── Thermal Printer (ESC/POS) ──
-PRINTER_HOST = config("PRINTER_HOST", default="192.168.1.190")
-PRINTER_PORT = config("PRINTER_PORT", default=9100, cast=int)
-PRINTER_TIMEOUT = config("PRINTER_TIMEOUT", default=10, cast=int)
 
 
 # Admin Security

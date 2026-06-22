@@ -10,6 +10,7 @@ from django.urls import reverse_lazy
 from django.views.generic import TemplateView
 from django.http import JsonResponse
 from django.views import View
+from django.db.models import Q
 
 from base.decorators import RequiredPermissionMixin
 
@@ -67,7 +68,7 @@ class CalendarView(RequiredPermissionMixin, TemplateView):
         end_date = datetime.date(year, month, num_days)
 
         # Import models locally to avoid circular imports
-        from order.models import OrderItem, OrderService
+        from order.models import OrderItem, OrderService  # pylint: disable=import-outside-toplevel
 
         # Fetch all OrderItems due in this month
         order_items = OrderItem.objects.filter(
@@ -153,8 +154,7 @@ class CalendarStatsAPIView(RequiredPermissionMixin, View):
 
     def get(self, request, *args, **kwargs):
         # Import models locally to avoid circular imports
-        from order.models import OrderItem, OrderService
-        from django.db.models import Q
+        from order.models import OrderItem, OrderService  # pylint: disable=import-outside-toplevel
 
         total_items = OrderItem.objects.filter(is_deleted=False).count()
         completed_items = OrderItem.objects.filter(

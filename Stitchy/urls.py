@@ -27,6 +27,7 @@ urlpatterns = [
     path('measurements/', include("measurement.urls")),
     path('orders/', include("order.urls")),
     path('report/', include("report.urls")),
+    path('settings/', include("setting.urls")),
     path('', include("base.urls")),
 ]
 

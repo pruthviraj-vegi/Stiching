@@ -18,8 +18,11 @@ Use normal_textsize=True to reset from double_width/double_height.
 """
 
 import logging
+import os
 from django.conf import settings
+from django.utils import timezone
 from escpos.printer import Network
+from PIL import Image, ImageDraw, ImageFont
 
 logger = logging.getLogger(__name__)
 
@@ -27,12 +30,76 @@ logger = logging.getLogger(__name__)
 LINE_WIDTH = 48
 
 
+def _get_shop():
+    """Fetch the first active Shop from the database, or None."""
+    from setting.models import Shop  # pylint: disable=import-outside-toplevel
+    return Shop.objects.first()
+
+
 def _get_printer():
-    """Create and return a Network printer connection."""
-    host = getattr(settings, "PRINTER_HOST", "192.168.1.190")
-    port = getattr(settings, "PRINTER_PORT", 9100)
-    timeout = getattr(settings, "PRINTER_TIMEOUT", 10)
+    """
+    Create and return a Network printer connection.
+
+    Reads printer_ip, printer_port, and printer_timeout from
+    the Shop model in the database.
+    Falls back to sensible defaults if no shop record exists.
+    """
+    shop = _get_shop()
+    host = (shop.printer_ip if shop and shop.printer_ip
+            else "192.168.1.190")
+    port = (shop.printer_port if shop and shop.printer_port
+            else 9100)
+    timeout = (shop.printer_timeout if shop and shop.printer_timeout
+               else 10)
     return Network(host, port=port, timeout=timeout)
+
+
+def _print_cursive_logo(p, text):
+    """
+    Generate and print a centered cursive logo image.
+    Uses high-quality oversampling (2x) and thresholding to produce
+    smooth curves and sharp edges, avoiding pixelation and dithering.
+    Falls back to normal text if image generation/printing fails.
+    """
+    font_path = os.path.join(settings.BASE_DIR, "report", "fonts", "GreatVibes-Regular.ttf")
+    try:
+        # 80mm thermal print area is typically 576 dots
+        width = 576
+        height = 120
+        scale = 2  # 2x oversampling for antialiased curves
+
+        # 1. Render at 2x size in grayscale (L mode) to get smooth font curves
+        img_large = Image.new("L", (width * scale, height * scale), 255)
+        draw_large = ImageDraw.Draw(img_large)
+        font = ImageFont.truetype(font_path, 84 * scale)
+
+        # Calculate bounding box in 2x space
+        bbox = draw_large.textbbox((0, 0), text, font=font)
+        w = bbox[2] - bbox[0]
+        h = bbox[3] - bbox[1]
+        x = (width * scale - w) // 2 - bbox[0]
+        y = (height * scale - h) // 2 - bbox[1]
+
+        # Draw anti-aliased text (black on white)
+        draw_large.text((x, y), text, fill=0, font=font)
+
+        # 2. Downscale using high-quality filter (LANCZOS) to blend/smooth transitions
+        try:
+            resample_filter = Image.Resampling.LANCZOS
+        except AttributeError:
+            resample_filter = getattr(Image, "ANTIALIAS", getattr(Image, "LANCZOS", 1))
+
+        img_scaled = img_large.resize((width, height), resample_filter)
+
+        # 3. Threshold to pure black and white (no gray) to avoid printer dithering
+        # (which makes it look pixelated)
+        img_binary = img_scaled.point(lambda p: 255 if p > 127 else 0).convert("1")
+
+        p.image(img_binary)
+    except Exception as e:  # pylint: disable=broad-exception-caught
+        logger.warning("Failed to print cursive header, falling back to text: %s", e)
+        p.set(align="center", bold=True, double_height=True, double_width=True)
+        p.text(f"{text}\n")
 
 
 def _format_line(left, right="", width=LINE_WIDTH):
@@ -81,16 +148,26 @@ def print_order_receipt(order):
     """
     try:
         p = _get_printer()
+        shop = _get_shop()
 
-        # ── Store Header (large text, centered) ──
-        p.set(align="center", bold=True, double_height=True, double_width=True)
-        p.text("Perfect Fit\n")
+        # ── Store Header (cursive logo image) ──
+        shop_name = shop.name if shop else "Shop"
+        _print_cursive_logo(p, shop_name)
 
         # Reset to normal size for address
         p.set(align="center", bold=False, normal_textsize=True)
-        p.text("Main Road Hunsagi\n")
-        p.text("Yadgir District 585215\n")
-        p.text("Ph: +91 9448215140\n")
+        if shop:
+            if shop.address:
+                # Print each line of the address (supports multi-line)
+                for line in shop.address.strip().splitlines():
+                    p.text(f"{line.strip()}\n")
+            location = f"{shop.city} {shop.pincode}".strip()
+            if location:
+                p.text(f"{location}\n")
+            if shop.phone_number:
+                p.text(f"Ph: {shop.phone_number}\n")
+        else:
+            p.text("\n")
 
         p.set(align="left")
         p.text(f"{_double_line()}\n")
@@ -122,7 +199,7 @@ def print_order_receipt(order):
 
             # Item number on next line (smaller font, indented)
             p.set(font="b")
-            p.text(f"    {item.item_number}\n")
+            p.text(f"        {item.item_number}\n")
             p.set(font="a")
 
         # ── Order Services ──
@@ -147,7 +224,6 @@ def print_order_receipt(order):
         p.text("\n")
         p.text("Thank You!\n")
         p.text("Visit Again\n")
-        p.text("\n\n")
 
         # Cut the paper
         p.cut()
@@ -162,7 +238,7 @@ def print_order_receipt(order):
             "success": False,
             "message": f"Printer connection failed: {e}. Check if the printer is on and connected.",
         }
-    except Exception as e:
+    except Exception as e:  # pylint: disable=broad-exception-caught
         logger.error("Receipt printing failed for order %s: %s", order.invoice_number, e)
         return {"success": False, "message": f"Print failed: {e}"}
 
@@ -230,6 +306,9 @@ def print_item_measurements(order_item):
             m_values = (
                 order_item.base_measurement.values
                 .select_related("field")
+                .filter(
+                    field__garment_links__garment_type=order_item.garment_type
+                )
                 .order_by("field__garment_links__display_order")
             )
             for m_val in m_values:
@@ -267,7 +346,6 @@ def print_item_measurements(order_item):
         # ── Footer ──
         p.text(f"{_dashed_line()}\n")
         p.set(align="center")
-        from django.utils import timezone
         p.text(f"Printed: {timezone.now().strftime('%d-%m-%Y %H:%M')}\n")
         p.text("\n\n")
 
@@ -283,7 +361,6 @@ def print_item_measurements(order_item):
             "success": False,
             "message": f"Printer connection failed: {e}. Check if the printer is on and connected.",
         }
-    except Exception as e:
+    except Exception as e:  # pylint: disable=broad-exception-caught
         logger.error("Measurement printing failed for item %s: %s", order_item.item_number, e)
         return {"success": False, "message": f"Print failed: {e}"}
-
