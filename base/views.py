@@ -6,7 +6,7 @@ import calendar
 from django.contrib.auth.views import LoginView
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.contrib import messages
-from django.urls import reverse_lazy
+from django.urls import reverse, reverse_lazy
 from django.views.generic import TemplateView
 from django.http import JsonResponse
 from django.views import View
@@ -28,6 +28,57 @@ class HomeView(RequiredPermissionMixin, TemplateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+
+        # Import models locally to avoid circular imports
+        from order.models import Order  # pylint: disable=import-outside-toplevel
+
+        orders_qs = Order.objects.filter(is_deleted=False)
+
+        context["total_orders"] = orders_qs.count()
+        context["pending_orders"] = orders_qs.filter(status=Order.Status.DRAFT).count()
+        context["active_orders"] = orders_qs.filter(
+            status__in=[Order.Status.CONFIRMED, Order.Status.COMPLETED]
+        ).count()
+        context["completed_orders"] = orders_qs.filter(status=Order.Status.DELIVERED).count()
+        context["recent_orders"] = orders_qs.select_related("customer").order_by("-created_at")[:5]
+
+        # Month-over-month stats for trend arrows
+        import datetime  # pylint: disable=import-outside-toplevel
+        today = datetime.date.today()
+        first_of_month = today.replace(day=1)
+        # Previous month
+        prev_month_end = first_of_month - datetime.timedelta(days=1)
+        prev_month_start = prev_month_end.replace(day=1)
+
+        this_month_orders = orders_qs.filter(order_date__gte=first_of_month).count()
+        prev_month_orders = orders_qs.filter(
+            order_date__gte=prev_month_start, order_date__lt=first_of_month
+        ).count()
+
+        if prev_month_orders > 0:
+            context["orders_trend"] = round(
+                (this_month_orders - prev_month_orders) / prev_month_orders * 100
+            )
+        else:
+            context["orders_trend"] = 0
+
+        this_month_active = orders_qs.filter(
+            status__in=[Order.Status.CONFIRMED, Order.Status.COMPLETED],
+            order_date__gte=first_of_month,
+        ).count()
+        prev_month_active = orders_qs.filter(
+            status__in=[Order.Status.CONFIRMED, Order.Status.COMPLETED],
+            order_date__gte=prev_month_start,
+            order_date__lt=first_of_month,
+        ).count()
+
+        if prev_month_active > 0:
+            context["active_trend"] = round(
+                (this_month_active - prev_month_active) / prev_month_active * 100
+            )
+        else:
+            context["active_trend"] = 0
+
         context["user"] = self.request.user
         return context
 
@@ -111,7 +162,8 @@ class CalendarView(RequiredPermissionMixin, TemplateView):
                 "time": f"Item: {item.item_number or item.order.invoice_number}",
                 "title": f"{item.garment_type.name} ({status_text})",
                 "sub": item.order.customer.name,
-                "type": "success" if is_done else "danger"
+                "type": "success" if is_done else "danger",
+                "url": reverse("order:item_detail", args=[item.order_id, item.pk])
             }
 
             calendar_data[key]["amount"] += 1
@@ -129,7 +181,8 @@ class CalendarView(RequiredPermissionMixin, TemplateView):
                 "time": f"Service: {service.order.invoice_number}",
                 "title": f"{service.service_type.name} ({'Completed' if service.is_completed else 'In Process'})",
                 "sub": service.order.customer.name,
-                "type": "success" if service.is_completed else "danger"
+                "type": "success" if service.is_completed else "danger",
+                "url": reverse("order:service_detail", args=[service.order_id, service.pk])
             }
 
             calendar_data[key]["amount"] += 1

@@ -262,11 +262,11 @@ function updateSidebar(key) {
     sidebarEvents.innerHTML = html + `<p class="events-placeholder">No deliveries scheduled for this day.</p>`;
   } else {
     sidebarEvents.innerHTML = html + data.events.map(e => `
-      <div class="event-item event-${e.type}">
+      <a href="${e.url || '#'}" target="_blank" class="event-item event-${e.type}" style="display:block; text-decoration:none; color:inherit;">
         <p class="event-time">${e.time}</p>
         <p class="event-title">${e.title}</p>
         <p class="event-sub">${e.sub}</p>
-      </div>
+      </a>
     `).join('');
   }
 }

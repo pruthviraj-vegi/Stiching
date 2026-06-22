@@ -66,8 +66,7 @@ def _convert_to_numeric(value):
 
     # Remove common currency symbols and whitespace
     cleaned_value = (
-        str_value.replace("₹", "")
-        .replace("$", "")
+        str_value.replace("$", "")
         .replace("€", "")
         .replace("£", "")
         .replace(",", "")
@@ -112,6 +111,8 @@ def currency(value, _arg=None):
     """
     Bulletproof currency formatter that handles strings, integers, floats, and None values.
     Converts string inputs to appropriate numeric types before formatting.
+
+    Returns format: 12,34,567.00 (Indian locale grouping).
     """
     try:
         if value is None or value == "":

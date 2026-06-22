@@ -187,6 +187,7 @@
 }
 .calendar-wrapper .event-item.event-success { border-color: var(--success); }
 .calendar-wrapper .event-item.event-danger  { border-color: var(--danger); }
+.calendar-wrapper .event-item:hover { background: rgba(0,0,0,0.03); cursor: pointer; }
 
 .calendar-wrapper .event-time {
   font-family: var(--font-sans-app);

@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load static %}
+{% load custom_filters %}
 
 {% block title %}{{ page_title|default:"Order" }} - The Bespoke Tailor{% endblock %}
 
@@ -48,7 +49,7 @@
             </div>
             <div class="flex items-center justify-between">
                 <span class="text-12 font-600 text-muted" style="text-transform: uppercase; letter-spacing: 0.5px;">Total</span>
-                <span class="text-14 font-600">₹{{ object.total_amount }}</span>
+                <span class="text-14 font-600">{{ object.total_amount|currency }}</span>
             </div>
         </div>
         {% endif %}

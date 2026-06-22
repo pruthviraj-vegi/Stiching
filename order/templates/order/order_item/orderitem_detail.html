@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load static %}
+{% load custom_filters %}
 
 {% block title %}{{ item.item_number }} Detail - The Bespoke Tailor{% endblock %}
 
@@ -560,13 +561,13 @@
                 <div class="section-body">
                     <div class="addon-row">
                         <span class="text-muted">Base Price</span>
-                        <span class="font-500">₹{{ item.price }}</span>
+                        <span class="font-500">{{ item.price|currency }}</span>
                     </div>
                     
                     {% if design_work and design_work.amount > 0 %}
                     <div class="addon-row" style="color: #7B1FA2;">
                         <span>Design Work Amount</span>
-                        <span class="font-500">+ ₹{{ design_work.amount }}</span>
+                        <span class="font-500">+ {{ design_work.amount|currency }}</span>
                     </div>
                     {% endif %}
                     
@@ -576,7 +577,7 @@
                             {% for addon in item.add_ons.all %}
                             <div class="addon-row" style="font-size: 13px; padding: 4px 0;">
                                 <span style="padding-left: 12px;">+ {{ addon.name }} {% if addon.notes %}<span class="text-muted" style="font-size: 11px;">({{ addon.notes }})</span>{% endif %}</span>
-                                <span>₹{{ addon.amount }}</span>
+                                <span>{{ addon.amount|currency }}</span>
                             </div>
                             {% endfor %}
                         </div>
@@ -585,13 +586,13 @@
                     {% if item.is_urgent %}
                     <div class="addon-row" style="color: #c62828;">
                         <span>Urgency Surcharge</span>
-                        <span class="font-500">+ ₹{{ item.urgency_surcharge }}</span>
+                        <span class="font-500">+ {{ item.urgency_surcharge|currency }}</span>
                     </div>
                     {% endif %}
                     
                     <div class="addon-row" style="border-top: 2px solid var(--border); border-bottom: none; margin-top: 8px; padding-top: 12px; font-size: 18px;">
                         <span class="font-600">Final Price</span>
-                        <span class="font-600 text-accent">₹{{ item.final_price }}</span>
+                        <span class="font-600 text-accent">{{ item.final_price|currency }}</span>
                     </div>
                 </div>
             </div>

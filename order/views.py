@@ -830,6 +830,11 @@ class WorkerTasksView(RequiredPermissionMixin, TemplateView):
             "order_item__design_images",
             "order_item__base_measurement__values__field",
         )
+
+        # Sort: urgent first, then by delivery date ascending
+        present_tasks = present_tasks.order_by(
+            "-order_item__is_urgent", "order_item__delivery_date"
+        )
         
         stage_filter = self.request.GET.get('stage')
         if stage_filter:
@@ -870,6 +875,9 @@ class WorkerTasksView(RequiredPermissionMixin, TemplateView):
 
         if stage_filter:
             available_items = available_items.filter(current_stage__name=stage_filter)
+
+        # Sort: urgent first, then by delivery date ascending
+        available_items = available_items.order_by("-is_urgent", "delivery_date")
 
         if q:
             available_items = available_items.filter(

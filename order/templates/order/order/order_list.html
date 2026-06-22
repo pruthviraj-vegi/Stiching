@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load static %}
+{% load custom_filters %}
 
 {% block title %}Orders - The Bespoke Tailor{% endblock %}
 
@@ -121,7 +122,7 @@
                             {{ order.item_count }} piece{{ order.item_count|pluralize }}
                         </span>
                     </td>
-                    <td class="font-500">₹{{ order.total_amount }}</td>
+                    <td class="font-500">{{ order.total_amount|currency }}</td>
                     <td class="text-muted">{{ order.order_date|date:"d M Y" }}</td>
                     <td>
                         <div class="flex gap-8">

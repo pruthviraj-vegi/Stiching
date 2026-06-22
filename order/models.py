@@ -602,7 +602,7 @@ class OrderItemStageHistory(models.Model):
 class OrderItemAddOn(models.Model):
     """
     Itemized add-on charges for an order item.
-    e.g. Lining ₹200, Piping ₹150, Padding ₹100
+    e.g. Lining 200, Piping 150, Padding 100
     """
 
     order_item = models.ForeignKey(OrderItem, on_delete=models.CASCADE, related_name="add_ons")
@@ -625,7 +625,7 @@ class OrderItemAddOn(models.Model):
         ]
 
     def __str__(self):
-        return f"{self.name}: ₹{self.amount}"
+        return f"{self.name}: {self.amount}"
 
 
 # ─────────────────────────────────────────────
@@ -730,7 +730,7 @@ class OrderService(models.Model):
         ]
 
     def __str__(self):
-        return f"{self.service_type.name} x{self.quantity} — ₹{self.total_price}"
+        return f"{self.service_type.name} x{self.quantity} — {self.total_price}"
 
     @property
     def total_price(self):

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load custom_filters %}
 
 {% block title %}Delete Order Service - The Bespoke Tailor{% endblock %}
 
@@ -33,7 +34,7 @@
             </div>
             <div class="flex items-center justify-between">
                 <span class="text-12 font-600 text-muted" style="text-transform: uppercase;">Total</span>
-                <span class="text-14 font-600 text-accent">₹{{ object.total_price }}</span>
+                <span class="text-14 font-600 text-accent">{{ object.total_price|currency }}</span>
             </div>
         </div>
 

@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load static %}
+{% load custom_filters %}
 
 {% block title %}{{ order.invoice_number }} - The Bespoke Tailor{% endblock %}
 
@@ -204,7 +205,7 @@
                             </div>
                         </div>
                         <div class="item-price-row" style="display: flex; align-items: center; gap: 20px;">
-                            <div class="item-price">₹{{ item.final_price }}</div>
+                            <div class="item-price">{{ item.final_price|currency }}</div>
                             <div class="item-actions">
                                 <a href="{% url 'order:item_detail' order.pk item.pk %}" class="icon-btn" title="View Item">
                                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
@@ -306,7 +307,7 @@
                             </div>
                             <div class="item-details" style="display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 8px;">
                                 <span><strong>Qty:</strong> {{ service.quantity }}</span>
-                                <span><strong>Unit Price:</strong> ₹{{ service.unit_price }}</span>
+                                <span><strong>Unit Price:</strong> {{ service.unit_price|currency }}</span>
                                 {% if service.delivery_date %}
                                 <span><strong>Delivery:</strong> {{ service.delivery_date|date:"d M y" }}</span>
                                 {% endif %}
@@ -316,7 +317,7 @@
                             </div>
                         </div>
                         <div class="item-price-row" style="display: flex; align-items: center; gap: 20px;">
-                            <div class="item-price">₹{{ service.total_price }}</div>
+                            <div class="item-price">{{ service.total_price|currency }}</div>
                             <div class="item-actions">
                                 <a href="{% url 'order:service_detail' order.pk service.pk %}" class="icon-btn" title="View Service">
                                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
@@ -428,7 +429,7 @@
                     </div>
                     <div class="meta-item">
                         <span class="meta-label">Total Amount</span>
-                        <span class="meta-value" style="color: var(--accent); font-weight: 700; font-size: 18px;">₹{{ order.total_amount }}</span>
+                        <span class="meta-value" style="color: var(--accent); font-weight: 700; font-size: 18px;">{{ order.total_amount|currency }}</span>
                     </div>
                     <div class="meta-item">
                         <span class="meta-label">Created By</span>
