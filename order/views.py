@@ -183,6 +183,7 @@ class OrderConfirmView(RequiredPermissionMixin, View):
     required_permission = "order.change_order"
 
     def post(self, request, pk):
+        """Confirm the order and send receipt to the thermal printer."""
         order = get_object_or_404(Order, pk=pk, is_deleted=False)
         try:
             confirmed = order_svc.confirm(order)
@@ -282,6 +283,7 @@ class WorkListView(RequiredPermissionMixin, ListView):
         return qs.order_by("-is_urgent", "delivery_date")
 
     def get_service_queryset(self):
+        """Return the queryset of services for the current status tab."""
         status = self.request.GET.get('status', 'unassigned')
 
         qs = (
@@ -553,6 +555,7 @@ class OrderItemMarkDeliveredView(RequiredPermissionMixin, View):
     required_permission = "order.change_orderitem"
 
     def post(self, request, order_pk, pk):
+        """Mark the order item as delivered."""
         item = get_object_or_404(OrderItem, pk=pk, order_id=order_pk, is_deleted=False)
         workflow_svc.mark_delivered(item)
         messages.success(request, "Order item marked as delivered.")
@@ -734,6 +737,7 @@ class OrderServiceCompleteView(RequiredPermissionMixin, View):
     required_permission = "order.change_orderservice"
 
     def post(self, request, order_pk, pk):
+        """Mark the order service as completed."""
         service = get_object_or_404(OrderService, pk=pk, order_id=order_pk)
         service.is_completed = True
         service.save(update_fields=["is_completed"])
@@ -753,6 +757,7 @@ class StageAssignView(RequiredPermissionMixin, View):
     required_permission = "order.change_orderitem"
 
     def post(self, request, order_pk, pk):
+        """Assign a master to the current stage of an order item."""
         item = get_object_or_404(OrderItem, pk=pk, order_id=order_pk, is_deleted=False)
 
         master_id = request.POST.get("master_id")
@@ -783,6 +788,7 @@ class StagePromoteView(RequiredPermissionMixin, View):
     required_permission = "order.change_orderitem"
 
     def post(self, request, order_pk, pk):
+        """Complete the current stage and promote the item to the next stage."""
         item = get_object_or_404(OrderItem, pk=pk, order_id=order_pk, is_deleted=False)
         workflow_svc.promote_stage(item)
         messages.success(request, "Stage completed and promoted successfully.")

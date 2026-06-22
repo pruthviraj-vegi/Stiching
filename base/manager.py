@@ -10,6 +10,7 @@ from django.core.exceptions import ValidationError
 
 
 def validate_file_size(value, max_mb=10):
+    """Raise a ValidationError if the uploaded file exceeds max_mb megabytes."""
     limit = max_mb * 1024 * 1024
     if value.size > limit:
         raise ValidationError(f"File too large. Maximum size is {max_mb} MB.")
@@ -80,6 +81,7 @@ class SoftDeleteModel(models.Model):
         self.soft_delete()
 
     class Meta:
+        """Marks this as an abstract model so it is not migrated to a table."""
         abstract = True  # This makes it an abstract model
 
 

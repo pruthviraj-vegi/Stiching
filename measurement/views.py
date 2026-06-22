@@ -27,6 +27,7 @@ class MeasurementFieldsForGarmentView(RequiredPermissionMixin, View):
     required_permission = "garment.view_garmentmeasurementfield"
 
     def get(self, request, garment_type_pk):
+        """Return all measurement fields linked to a garment type as JSON."""
         garment = get_object_or_404(GarmentType, pk=garment_type_pk, is_deleted=False)
 
         links = (
@@ -71,6 +72,7 @@ class SaveMeasurementsView(RequiredPermissionMixin, View):
     required_permission = "measurement.add_customermeasurement"
 
     def post(self, request, customer_pk, garment_type_pk):
+        """Save submitted measurement values and create a profile."""
         from customer.models import Customer
 
         customer = get_object_or_404(Customer, pk=customer_pk, is_deleted=False)
@@ -158,6 +160,7 @@ class ViewMeasurementProfileView(RequiredPermissionMixin, View):
     required_permission = "measurement.view_customermeasurement"
 
     def get(self, request, profile_pk):
+        """Return saved measurement values for a profile as JSON."""
         profile = get_object_or_404(
             CustomerMeasurement, pk=profile_pk, is_deleted=False
         )

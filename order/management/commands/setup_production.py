@@ -52,6 +52,8 @@ WORKFLOWS = {
 
 
 class Command(BaseCommand):
+    """Management command to seed production Stages, Workflows, and Groups."""
+
     help = "Seed production data: Groups, Stages, and Workflows."
 
     def add_arguments(self, parser):
@@ -72,15 +74,19 @@ class Command(BaseCommand):
         )
 
     def _info(self, msg):
+        """Write an informational message to stdout."""
         self.stdout.write(self.style.NOTICE(msg))
 
     def _success(self, msg):
+        """Write a success message to stdout."""
         self.stdout.write(self.style.SUCCESS(msg))
 
     def _warn(self, msg):
+        """Write a warning message to stdout."""
         self.stdout.write(self.style.WARNING(msg))
 
     def _create_groups(self):
+        """Create production role groups if they don't exist."""
         created = 0
         existing = 0
         self._info("\n── Groups ──")
@@ -96,6 +102,7 @@ class Command(BaseCommand):
         return created, existing
 
     def _create_stages(self):
+        """Create production stages linked to their role groups."""
         created = 0
         existing = 0
         self._info("── Stages ──")
@@ -122,6 +129,7 @@ class Command(BaseCommand):
         return created, existing
 
     def _create_workflows(self):
+        """Create workflows and link their ordered stages."""
         created_wf = 0
         existing_wf = 0
         created_ws = 0
@@ -163,6 +171,7 @@ class Command(BaseCommand):
 
     @transaction.atomic
     def handle(self, *args, **options):
+        """Entry point — determines which seed operations to run."""
         run_groups = options.get("groups", False)
         run_stages = options.get("stages", False)
         run_workflows = options.get("workflows", False)

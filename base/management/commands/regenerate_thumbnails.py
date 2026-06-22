@@ -15,6 +15,8 @@ from base.thumbnail import IMAGE_MODEL_CONFIG, save_thumbnail, delete_thumbnail
 
 
 class Command(BaseCommand):
+    """Management command to regenerate WebP thumbnails for all registered image models."""
+
     help = "Regenerate WebP thumbnails for all registered image models."
 
     def add_arguments(self, parser):
@@ -31,6 +33,7 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
+        """Execute thumbnail regeneration for all (or specified) registered models."""
         target_names = options.get("models") or []
         force = options.get("force", False)
 

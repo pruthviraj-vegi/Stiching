@@ -1,3 +1,8 @@
+"""
+Base app models.
+Defines the Thumbnail model used for auto-generated WebP thumbnails.
+"""
+
 from django.db import models
 from django.contrib.contenttypes.fields import GenericForeignKey
 from django.contrib.contenttypes.models import ContentType
@@ -18,6 +23,8 @@ class Thumbnail(models.Model):
     )
 
     class Meta:
+        """Meta options for the Thumbnail model."""
+
         unique_together = [("content_type", "object_id", "field_name")]
         indexes = [
             models.Index(fields=["content_type", "object_id", "field_name"]),

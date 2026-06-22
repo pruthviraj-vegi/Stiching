@@ -3,6 +3,8 @@ Forms for the setting app.
 """
 
 from django import forms
+from django.utils.html import strip_tags
+from base.forms import sanitize_phone_number
 from .models import Shop
 
 
@@ -10,6 +12,8 @@ class ShopForm(forms.ModelForm):
     """Form for creating and updating shop settings."""
 
     class Meta:
+        """Meta options for ShopForm."""
+
         model = Shop
         fields = [
             "name",
@@ -79,3 +83,30 @@ class ShopForm(forms.ModelForm):
                 }
             ),
         }
+
+    def clean_name(self):
+        """Strip HTML tags from shop name."""
+        name = self.cleaned_data.get("name", "")
+        return strip_tags(name) if name else name
+
+    def clean_description(self):
+        """Strip HTML tags from shop description."""
+        description = self.cleaned_data.get("description", "")
+        return strip_tags(description) if description else description
+
+    def clean_address(self):
+        """Strip HTML tags from shop address."""
+        address = self.cleaned_data.get("address", "")
+        return strip_tags(address) if address else address
+
+    def clean_city(self):
+        """Strip HTML tags from city field."""
+        city = self.cleaned_data.get("city", "")
+        return strip_tags(city) if city else city
+
+    def clean_phone_number(self):
+        """Sanitize phone number to digits only."""
+        phone = self.cleaned_data.get("phone_number")
+        if phone:
+            return sanitize_phone_number(phone)
+        return phone

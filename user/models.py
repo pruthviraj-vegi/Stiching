@@ -43,6 +43,8 @@ class CustomUser(AbstractBaseUser, PermissionsMixin, SoftDeleteModel):
     date_joined = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        """Meta options and DB indexes for CustomUser."""
+
         indexes = [
             models.Index(fields=["is_deleted"]),
             models.Index(fields=["date_joined"]),
@@ -76,6 +78,7 @@ class CustomUser(AbstractBaseUser, PermissionsMixin, SoftDeleteModel):
     objects = CustomUserManager()
 
     def save(self, *args, **kwargs):
+        """Normalise name fields, generate profile_id, and save the user."""
 
         self.first_name = StringProcessor(self.first_name).toTitle()
         self.last_name = StringProcessor(self.last_name).toTitle()

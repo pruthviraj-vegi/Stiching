@@ -32,6 +32,8 @@ class CustomerMeasurement(SoftDeleteModel):
     updated_at   = models.DateTimeField(auto_now=True)
 
     class Meta:
+        """Meta options and DB indexes for CustomerMeasurement."""
+
         indexes = [
             models.Index(fields=["is_deleted"]),
             models.Index(fields=["customer", "is_deleted"]),
@@ -67,6 +69,8 @@ class MeasurementValue(models.Model):
     value  = models.DecimalField(max_digits=6, decimal_places=2)
 
     class Meta:
+        """Meta options and DB indexes for MeasurementValue."""
+
         constraints = [
             models.UniqueConstraint(
                 fields=["customer_measurement", "field"],

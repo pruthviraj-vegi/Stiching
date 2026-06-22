@@ -4,6 +4,7 @@ Django ModelForms for CRUD operations.
 """
 
 from django import forms
+from django.utils.html import strip_tags
 from .models import GarmentType, MeasurementField, GarmentMeasurementField
 
 
@@ -11,6 +12,8 @@ class GarmentTypeForm(forms.ModelForm):
     """Form for creating and updating garment types."""
 
     class Meta:
+        """Meta options for GarmentTypeForm."""
+
         model = GarmentType
         fields = ["name", "description"]
         widgets = {
@@ -26,11 +29,23 @@ class GarmentTypeForm(forms.ModelForm):
             ),
         }
 
+    def clean_name(self):
+        """Strip HTML tags from garment type name."""
+        name = self.cleaned_data.get("name", "")
+        return strip_tags(name) if name else name
+
+    def clean_description(self):
+        """Strip HTML tags from garment type description."""
+        description = self.cleaned_data.get("description", "")
+        return strip_tags(description) if description else description
+
 
 class MeasurementFieldForm(forms.ModelForm):
     """Form for creating and updating measurement fields."""
 
     class Meta:
+        """Meta options for MeasurementFieldForm."""
+
         model = MeasurementField
         fields = ["name", "display_label", "description", "image"]
         widgets = {
@@ -52,11 +67,28 @@ class MeasurementFieldForm(forms.ModelForm):
             ),
         }
 
+    def clean_name(self):
+        """Strip HTML tags from measurement field name (internal key)."""
+        name = self.cleaned_data.get("name", "")
+        return strip_tags(name) if name else name
+
+    def clean_display_label(self):
+        """Strip HTML tags from measurement display label."""
+        label = self.cleaned_data.get("display_label", "")
+        return strip_tags(label) if label else label
+
+    def clean_description(self):
+        """Strip HTML tags from measurement field description."""
+        description = self.cleaned_data.get("description", "")
+        return strip_tags(description) if description else description
+
 
 class GarmentMeasurementFieldForm(forms.ModelForm):
     """Form for linking measurement fields to garment types."""
 
     class Meta:
+        """Meta options for GarmentMeasurementFieldForm."""
+
         model = GarmentMeasurementField
         fields = ["garment_type", "field", "display_order"]
         widgets = {
@@ -110,6 +142,8 @@ class QuickMeasurementFieldForm(forms.ModelForm):
     """
 
     class Meta:
+        """Meta options for QuickMeasurementFieldForm."""
+
         model = MeasurementField
         fields = ["name", "display_label", "description", "image"]
         widgets = {
@@ -130,3 +164,18 @@ class QuickMeasurementFieldForm(forms.ModelForm):
                 attrs={"class": "form-input", "accept": "image/*"}
             ),
         }
+
+    def clean_name(self):
+        """Strip HTML tags from measurement field name (internal key)."""
+        name = self.cleaned_data.get("name", "")
+        return strip_tags(name) if name else name
+
+    def clean_display_label(self):
+        """Strip HTML tags from measurement display label."""
+        label = self.cleaned_data.get("display_label", "")
+        return strip_tags(label) if label else label
+
+    def clean_description(self):
+        """Strip HTML tags from measurement field description."""
+        description = self.cleaned_data.get("description", "")
+        return strip_tags(description) if description else description

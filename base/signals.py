@@ -13,6 +13,7 @@ logger = logging.getLogger(__name__)
 
 @receiver(post_save)
 def thumbnail_post_save(sender, instance, created, raw, using, update_fields, **kwargs):
+    """Generate thumbnails for registered image models after save."""
     if raw:
         return
     if type(instance) not in IMAGE_MODEL_CONFIG:
@@ -29,6 +30,7 @@ def thumbnail_post_save(sender, instance, created, raw, using, update_fields, **
 
 @receiver(post_delete)
 def thumbnail_post_delete(sender, instance, **kwargs):
+    """Clean up thumbnails for registered image models after deletion."""
     if type(instance) not in IMAGE_MODEL_CONFIG:
         return
     try:

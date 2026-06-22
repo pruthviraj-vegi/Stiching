@@ -26,6 +26,7 @@ class PrintOrderReceiptView(RequiredPermissionMixin, View):
     required_permission = "order.view_order"
 
     def post(self, request, pk):
+        """Print order receipt to the thermal printer."""
         from django.http import JsonResponse
         from .printer import print_order_receipt
 
@@ -59,6 +60,7 @@ class PrintItemMeasurementsView(RequiredPermissionMixin, View):
     required_permission = "order.view_orderitem"
 
     def post(self, request, pk):
+        """Print item measurements to the thermal printer."""
         from django.http import JsonResponse
         from .printer import print_item_measurements
 

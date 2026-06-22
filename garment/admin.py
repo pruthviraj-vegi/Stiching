@@ -1,9 +1,15 @@
+"""
+Admin configuration for the garment app.
+"""
+
 from django.contrib import admin
 from .models import GarmentType, MeasurementField, GarmentMeasurementField
 
 
 @admin.register(GarmentType)
 class GarmentTypeAdmin(admin.ModelAdmin):
+    """Admin for garment types."""
+
     list_display = ("name", "description", "created_at")
     search_fields = ("name",)
     ordering = ("name",)
@@ -11,6 +17,8 @@ class GarmentTypeAdmin(admin.ModelAdmin):
 
 @admin.register(MeasurementField)
 class MeasurementFieldAdmin(admin.ModelAdmin):
+    """Admin for measurement fields."""
+
     list_display = ("name", "display_label", "image", "description", "created_at")
     search_fields = ("name", "display_label")
     ordering = ("display_label",)
@@ -30,6 +38,8 @@ admin.site.unregister(GarmentType)
 
 @admin.register(GarmentType)
 class GarmentTypeWithFieldsAdmin(admin.ModelAdmin):
+    """Admin for garment types — with measurement field inline."""
+
     list_display = ("name", "description", "created_at")
     search_fields = ("name",)
     ordering = ("name",)

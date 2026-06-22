@@ -29,6 +29,8 @@ class GarmentType(SoftDeleteModel):
     created_at  = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        """Meta options and DB indexes for GarmentType."""
+
         indexes = [
             models.Index(fields=["is_deleted"]),
             models.Index(fields=["created_at"]),
@@ -38,6 +40,7 @@ class GarmentType(SoftDeleteModel):
         return self.name
 
     def save(self, *args, **kwargs):
+        """Normalise name and description to title-case before saving."""
         self.name = StringProcessor(self.name).toTitle()
         self.description = StringProcessor(self.description).toTitle()
         super().save(*args, **kwargs)
@@ -67,6 +70,8 @@ class MeasurementField(SoftDeleteModel):
     created_at    = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        """Meta options and DB indexes for MeasurementField."""
+
         indexes = [
             models.Index(fields=["is_deleted"]),
             models.Index(fields=["display_label"]),
@@ -78,9 +83,11 @@ class MeasurementField(SoftDeleteModel):
 
     @property
     def thumbnail_url(self):
+        """Return thumbnail URL for the measurement field image."""
         return get_thumbnail_url(self, "image")
 
     def save(self, *args, **kwargs):
+        """Normalise name, display_label, and description before saving."""
         self.name = StringProcessor(self.name).toLowercase()
         self.display_label = StringProcessor(self.display_label).toTitle()
         self.description = StringProcessor(self.description).toTitle()

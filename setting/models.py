@@ -1,5 +1,11 @@
+"""
+Models for the setting app.
+Contains the Shop model for boutique business configuration.
+"""
+
 from django.db import models
 from base.manager import SoftDeleteModel
+from base.utility import StringProcessor
 
 
 class Shop(SoftDeleteModel):
@@ -49,3 +55,11 @@ class Shop(SoftDeleteModel):
 
     def __str__(self):
         return f"{self.name} - {self.city}"
+
+
+    def save(self, *args, **kwargs):
+        """Normalise name, description, and address to title-case before saving."""
+        self.name = StringProcessor(self.name).toTitle()
+        self.description = StringProcessor(self.description).toTitle()
+        self.address = StringProcessor(self.address).toTitle()
+        super().save(*args, **kwargs)

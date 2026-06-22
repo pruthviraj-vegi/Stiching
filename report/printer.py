@@ -51,7 +51,10 @@ def _get_printer():
             else 9100)
     timeout = (shop.printer_timeout if shop and shop.printer_timeout
                else 10)
-    return Network(host, port=port, timeout=timeout)
+    printer = Network(host, port=port, timeout=timeout)
+    # 80mm thermal printer = 576 dots — needed for image centering
+    printer.profile.profile_data["media"]["width"]["pixels"] = 576
+    return printer
 
 
 def _print_cursive_logo(p, text):

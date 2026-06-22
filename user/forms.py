@@ -32,6 +32,8 @@ class CustomUserForm(forms.ModelForm):
     )
 
     class Meta:
+        """Meta options for CustomUserForm."""
+
         model = CustomUser
         fields = [
             "first_name", "last_name", "phone_number", "address",
@@ -74,6 +76,7 @@ class CustomUserForm(forms.ModelForm):
             )
 
     def clean_phone_number(self):
+        """Sanitize phone number to digits only."""
         phone = self.cleaned_data.get("phone_number")
         if phone:
             return sanitize_phone_number(phone)

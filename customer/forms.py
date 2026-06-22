@@ -12,6 +12,8 @@ class CustomerForm(forms.ModelForm):
     """Form for creating and updating customers."""
 
     class Meta:
+        """Meta options for CustomerForm."""
+
         model = Customer
         fields = ["name", "phone_number", "email", "gender", "image", "address", "notes"]
         widgets = {
@@ -49,6 +51,7 @@ class CustomerForm(forms.ModelForm):
         }
 
     def clean_phone_number(self):
+        """Sanitize phone number to digits only."""
         phone = self.cleaned_data.get("phone_number")
         if phone:
             return sanitize_phone_number(phone)

@@ -153,6 +153,7 @@ class CalendarStatsAPIView(RequiredPermissionMixin, View):
     required_permission = "order.view_order"
 
     def get(self, request, *args, **kwargs):
+        """Return overall calendar task and delivery statistics as JSON."""
         # Import models locally to avoid circular imports
         from order.models import OrderItem, OrderService  # pylint: disable=import-outside-toplevel
 

@@ -56,13 +56,15 @@ class Stage(models.Model):
     )
 
     class Meta:
+        """Meta options for Stage."""
+
         ordering = ["order"]
         indexes = [
             models.Index(fields=["role", "order"]),
         ]
 
     def __str__(self):
-        return self.name
+        return str(self.name)
 
 
 # ─────────────────────────────────────────────
@@ -80,7 +82,7 @@ class Workflow(models.Model):
     stages = models.ManyToManyField(Stage, through="WorkflowStage")
 
     def __str__(self):
-        return self.name
+        return str(self.name)
 
     def get_ordered_stages(self):
         """Return stages in workflow order."""
@@ -98,6 +100,8 @@ class WorkflowStage(models.Model):
     order    = models.IntegerField(help_text="Position within this workflow (1-based)")
 
     class Meta:
+        """Meta options for WorkflowStage."""
+
         ordering = ["order"]
         unique_together = [("workflow", "stage"), ("workflow", "order")]
         indexes = [
@@ -122,6 +126,8 @@ class Order(SoftDeleteModel):
     """
 
     class Status(models.TextChoices):
+        """Order status choices."""
+
         DRAFT     = "draft",     "Draft"
         CONFIRMED = "confirmed", "Confirmed"
         COMPLETED = "completed", "Completed"   # all pieces ready
@@ -139,6 +145,8 @@ class Order(SoftDeleteModel):
     updated_at     = models.DateTimeField(auto_now=True)
 
     class Meta:
+        """Meta options and DB indexes for Order."""
+
         ordering = ["-created_at"]
         indexes = [
             models.Index(fields=["is_deleted", "created_at"]),
@@ -168,6 +176,7 @@ class Order(SoftDeleteModel):
         return f"{prefix}{next_num:03d}"
 
     def save(self, *args, **kwargs):
+        """Auto-generate invoice number and normalise notes on save."""
         if not self.invoice_number:
             self.invoice_number = Order.generate_invoice_number()
         self.notes = StringProcessor(self.notes).toTitle()
@@ -351,6 +360,8 @@ class OrderItem(SoftDeleteModel):
     updated_at       = models.DateTimeField(auto_now=True)
 
     class Meta:
+        """Meta options and DB indexes for OrderItem."""
+
         indexes = [
             models.Index(fields=["is_deleted", "order"]),
             models.Index(fields=["is_deleted", "current_stage"]),
@@ -396,6 +407,7 @@ class OrderItem(SoftDeleteModel):
         return f"{base_prefix}{next_num:02d}"
 
     def save(self, *args, **kwargs):
+        """Auto-generate item number and normalise notes on save."""
         if not self.item_number and self.order_id:
             self.item_number = self.generate_item_number()
         self.special_notes = StringProcessor(self.special_notes).toTitle()
@@ -417,6 +429,7 @@ class OrderItem(SoftDeleteModel):
 
     @property
     def final_price(self):
+        """Total price including base, add-ons, design work, and urgency surcharge."""
         base = self.price + self.add_on_total + self.design_total
         return base + (self.urgency_surcharge if self.is_urgent else 0)
 
@@ -483,10 +496,12 @@ class OrderItem(SoftDeleteModel):
 
     @property
     def sample_thumbnail_url(self):
+        """Return thumbnail URL for the sample image."""
         return get_thumbnail_url(self, "sample_image")
 
     @property
     def cloth_thumbnail_url(self):
+        """Return thumbnail URL for the cloth image."""
         return get_thumbnail_url(self, "cloth_image")
 
 
@@ -505,6 +520,8 @@ class DesignWork(models.Model):
     """
 
     class WorkType(models.TextChoices):
+        """Design work type choices."""
+
         MAGGAM  = "maggam",  "Maggam Work"
         MACHINE = "machine", "Machine Work"
 
@@ -520,6 +537,8 @@ class DesignWork(models.Model):
     created_at   = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        """Meta options and DB indexes for DesignWork."""
+
         indexes = [
             models.Index(fields=["work_type"]),
             models.Index(fields=["created_at"]),
@@ -530,6 +549,7 @@ class DesignWork(models.Model):
 
     @property
     def thumbnail_url(self):
+        """Return thumbnail URL for the design image."""
         return get_thumbnail_url(self, "design_image")
 
 
@@ -560,6 +580,8 @@ class OrderItemStageHistory(models.Model):
     note         = models.TextField(blank=True)
 
     class Meta:
+        """Meta options and DB indexes for OrderItemStageHistory."""
+
         ordering = ["started_at"]
         verbose_name_plural = "Order item stage histories"
         indexes = [
@@ -589,7 +611,15 @@ class OrderItemAddOn(models.Model):
     notes      = models.CharField(max_length=255, blank=True)  # optional detail
     created_at = models.DateTimeField(auto_now_add=True)
 
+    def save(self, *args, **kwargs):
+        """Normalise name and notes to title-case before saving."""
+        self.name = StringProcessor(self.name).toTitle()
+        self.notes = StringProcessor(self.notes).toTitle()
+        super().save(*args, **kwargs)
+
     class Meta:
+        """Meta options and DB indexes for OrderItemAddOn."""
+
         indexes = [
             models.Index(fields=["order_item", "created_at"]),
         ]
@@ -618,6 +648,8 @@ class OrderItemDesignImage(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        """Meta options and DB indexes for OrderItemDesignImage."""
+
         indexes = [
             models.Index(fields=["order_item", "created_at"]),
         ]
@@ -627,6 +659,7 @@ class OrderItemDesignImage(models.Model):
 
     @property
     def thumbnail_url(self):
+        """Return thumbnail URL for the design reference image."""
         return get_thumbnail_url(self, "image")
 
 
@@ -647,13 +680,15 @@ class ServiceType(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        """Meta options and DB indexes for ServiceType."""
+
         ordering = ["name"]
         indexes = [
             models.Index(fields=["is_active", "name"]),
         ]
 
     def __str__(self):
-        return self.name
+        return str(self.name)
 
 
 # ─────────────────────────────────────────────
@@ -685,6 +720,8 @@ class OrderService(models.Model):
     created_at   = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        """Meta options and DB indexes for OrderService."""
+
         indexes = [
             models.Index(fields=["order", "is_completed"]),
             models.Index(fields=["order", "created_at"]),
@@ -701,11 +738,14 @@ class OrderService(models.Model):
         return self.unit_price * self.quantity
 
     def save(self, *args, **kwargs):
+        """Normalise notes and trigger delivery status check on save."""
+        self.notes = StringProcessor(self.notes).toTitle()
         super().save(*args, **kwargs)
         if self.order_id:
             self.order.check_delivery_status()
 
     def delete(self, *args, **kwargs):
+        """Hard-delete this service and recheck order delivery status."""
         order = self.order
         super().delete(*args, **kwargs)
         order.check_delivery_status()
@@ -730,6 +770,8 @@ class OrderServiceImage(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        """Meta options and DB indexes for OrderServiceImage."""
+
         indexes = [
             models.Index(fields=["service", "created_at"]),
         ]
@@ -739,6 +781,7 @@ class OrderServiceImage(models.Model):
 
     @property
     def thumbnail_url(self):
+        """Return thumbnail URL for the service reference image."""
         return get_thumbnail_url(self, "image")
 
 

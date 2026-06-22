@@ -70,6 +70,8 @@ class Customer(SoftDeleteModel):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+        """Meta options and DB indexes for the Customer model."""
+
         indexes = [
             models.Index(fields=["is_deleted"]),
             models.Index(fields=["created_by", "is_deleted"]),
@@ -81,9 +83,11 @@ class Customer(SoftDeleteModel):
 
     @property
     def thumbnail_url(self):
+        """Return thumbnail URL for the customer profile image."""
         return get_thumbnail_url(self, "image")
 
     def save(self, *args, **kwargs):
+        """Normalise name, address and notes to title-case before saving."""
         self.name = StringProcessor(self.name).toTitle()
         self.address = StringProcessor(self.address).toTitle()
         self.notes = StringProcessor(self.notes).toTitle()

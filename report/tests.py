@@ -1,3 +1,5 @@
-from django.test import TestCase
+"""
+Tests for the report app.
+"""
 
-# Create your tests here.
+# Tests will be added here as features are tested.

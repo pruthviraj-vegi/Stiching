@@ -2,13 +2,16 @@
 Forms for the order app.
 """
 
-from django import forms
 from datetime import date
 import calendar
-from .models import Order, OrderItem, OrderItemAddOn, OrderItemDesignImage, DesignWork, OrderService
+
+from django import forms
+from django.utils.html import strip_tags
+
 from customer.models import Customer
 from garment.models import GarmentType
 from measurement.models import CustomerMeasurement
+from .models import Order, OrderItem, OrderItemAddOn, OrderItemDesignImage, DesignWork, OrderService
 
 
 def _one_month_from_today():
@@ -27,6 +30,8 @@ class OrderCreateForm(forms.ModelForm):
     """
 
     class Meta:
+        """Meta options for OrderCreateForm."""
+
         model = Order
         fields = ["customer", "notes"]
         widgets = {
@@ -40,6 +45,11 @@ class OrderCreateForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields["customer"].queryset = Customer.objects.filter(is_deleted=False)
 
+    def clean_notes(self):
+        """Strip HTML tags from order notes."""
+        notes = self.cleaned_data.get("notes", "")
+        return strip_tags(notes) if notes else notes
+
 
 class OrderUpdateForm(forms.ModelForm):
     """
@@ -48,6 +58,8 @@ class OrderUpdateForm(forms.ModelForm):
     """
 
     class Meta:
+        """Meta options for OrderUpdateForm."""
+
         model = Order
         fields = ["status", "notes"]
         widgets = {
@@ -56,6 +68,11 @@ class OrderUpdateForm(forms.ModelForm):
                 attrs={"class": "form-textarea", "placeholder": "Order notes...", "rows": 3}
             ),
         }
+
+    def clean_notes(self):
+        """Strip HTML tags from order notes."""
+        notes = self.cleaned_data.get("notes", "")
+        return strip_tags(notes) if notes else notes
 
 
 class OrderItemForm(forms.ModelForm):
@@ -87,6 +104,8 @@ class OrderItemForm(forms.ModelForm):
     )
 
     class Meta:
+        """Meta options for OrderItemForm."""
+
         model = OrderItem
         fields = [
             "garment_type", "base_measurement", "is_sample_given", "sample_image",
@@ -152,6 +171,16 @@ class OrderItemForm(forms.ModelForm):
             except DesignWork.DoesNotExist:
                 pass
 
+    def clean_special_notes(self):
+        """Strip HTML tags from special notes."""
+        notes = self.cleaned_data.get("special_notes", "")
+        return strip_tags(notes) if notes else notes
+
+    def clean_style_notes(self):
+        """Strip HTML tags from style notes."""
+        notes = self.cleaned_data.get("style_notes", "")
+        return strip_tags(notes) if notes else notes
+
     def clean(self):
         cleaned_data = super().clean()
         has_dw = cleaned_data.get("has_design_work")
@@ -159,11 +188,21 @@ class OrderItemForm(forms.ModelForm):
         dw_image = cleaned_data.get("design_image")
         price = cleaned_data.get("price")
         delivery_date = cleaned_data.get("delivery_date")
+        trial_date = cleaned_data.get("trial_date")
+        function_date = cleaned_data.get("function_date")
 
         if price is not None and price <= 0:
             self.add_error("price", "Price must be greater than 0.")
         if not delivery_date:
             cleaned_data["delivery_date"] = _one_month_from_today()
+
+        # trial_date must be on or before delivery_date
+        if trial_date and delivery_date and trial_date > delivery_date:
+            self.add_error("trial_date", "Trial date must be on or before the delivery date.")
+
+        # function_date must be on or after delivery_date
+        if function_date and delivery_date and function_date < delivery_date:
+            self.add_error("function_date", "Function date must be on or after the delivery date.")
 
         if has_dw:
             if not dw_type:
@@ -188,6 +227,8 @@ class OrderItemAddOnForm(forms.ModelForm):
     """Form for adding an add-on charge to an order item."""
 
     class Meta:
+        """Meta options for OrderItemAddOnForm."""
+
         model = OrderItemAddOn
         fields = ["name", "amount", "notes"]
         widgets = {
@@ -203,16 +244,35 @@ class OrderItemAddOnForm(forms.ModelForm):
         }
 
     def clean_amount(self):
+        """Validate that the add-on amount is greater than zero."""
         amount = self.cleaned_data.get("amount")
         if amount is not None and amount <= 0:
             raise forms.ValidationError("Amount must be greater than 0.")
         return amount
+
+    def clean_name(self):
+        """Strip HTML tags and validate max length for add-on name."""
+        name = self.cleaned_data.get("name", "")
+        name = strip_tags(name) if name else name
+        if len(name) > 100:
+            raise forms.ValidationError("Add-on name must be 100 characters or fewer.")
+        return name
+
+    def clean_notes(self):
+        """Strip HTML tags and validate max length for add-on notes."""
+        notes = self.cleaned_data.get("notes", "")
+        notes = strip_tags(notes) if notes else notes
+        if len(notes) > 255:
+            raise forms.ValidationError("Add-on notes must be 255 characters or fewer.")
+        return notes
 
 
 class DesignImageForm(forms.ModelForm):
     """Form for uploading a design reference image."""
 
     class Meta:
+        """Meta options for DesignImageForm."""
+
         model = OrderItemDesignImage
         fields = ["image", "caption"]
         widgets = {
@@ -222,11 +282,18 @@ class DesignImageForm(forms.ModelForm):
             ),
         }
 
+    def clean_caption(self):
+        """Strip HTML tags from image caption."""
+        caption = self.cleaned_data.get("caption", "")
+        return strip_tags(caption) if caption else caption
+
 
 class OrderServiceForm(forms.ModelForm):
     """Form for adding a simple flat service to an order."""
 
     class Meta:
+        """Meta options for OrderServiceForm."""
+
         model = OrderService
         fields = ["service_type", "quantity", "unit_price", "delivery_date", "notes", "voice_note"]
         widgets = {
@@ -257,16 +324,23 @@ class OrderServiceForm(forms.ModelForm):
         self.fields["delivery_date"].input_formats = ["%d-%m-%Y", "%Y-%m-%d"]
 
     def clean_unit_price(self):
+        """Validate that unit price is greater than zero."""
         unit_price = self.cleaned_data.get("unit_price")
         if unit_price is not None and unit_price <= 0:
             raise forms.ValidationError("Amount must be greater than 0.")
         return unit_price
 
     def clean_quantity(self):
+        """Validate that quantity is at least 1."""
         quantity = self.cleaned_data.get("quantity")
         if quantity is not None and quantity < 1:
             raise forms.ValidationError("Quantity must be at least 1.")
         return quantity
+
+    def clean_notes(self):
+        """Strip HTML tags from service notes."""
+        notes = self.cleaned_data.get("notes", "")
+        return strip_tags(notes) if notes else notes
 
     def clean(self):
         cleaned_data = super().clean()
