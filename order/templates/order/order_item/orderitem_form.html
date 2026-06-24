@@ -1598,13 +1598,15 @@
     }
 
     function pv(label, value) {
-        const cls = value ? 'preview-value' : 'preview-value empty';
-        return `<div class="preview-field"><span class="preview-label">${label}</span><span class="${cls}">${value || 'Not set'}</span></div>`;
+        if (!value) return '';
+        const cls = 'preview-value';
+        return `<div class="preview-field"><span class="preview-label">${label}</span><span class="${cls}">${value}</span></div>`;
     }
 
     function pvBadge(label, checked, yesText, noText) {
-        const cls = checked ? 'yes' : 'no';
-        const text = checked ? (yesText || 'Yes') : (noText || 'No');
+        if (!checked) return '';
+        const cls = 'yes';
+        const text = yesText || 'Yes';
         return `<div class="preview-field"><span class="preview-label">${label}</span><span class="preview-badge ${cls}">${text}</span></div>`;
     }
 

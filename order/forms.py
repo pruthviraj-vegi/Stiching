@@ -223,6 +223,131 @@ class OrderItemForm(forms.ModelForm):
         return cleaned_data
 
 
+# ─────────────────────────────────────────────
+# ORDER ITEM QUICK-CREATE + DETAIL EDITING FORMS
+# ─────────────────────────────────────────────
+
+class OrderItemQuickForm(forms.ModelForm):
+    """
+    Minimal form for quick billing entry.
+    Only the essentials — everything else can be added later.
+    """
+
+    class Meta:
+        """Meta options for OrderItemQuickForm."""
+
+        model = OrderItem
+        fields = [
+            "garment_type", "base_measurement",
+            "price", "delivery_date",
+        ]
+        widgets = {
+            "garment_type": forms.Select(attrs={"class": "form-select"}),
+            "base_measurement": forms.Select(attrs={"class": "form-select"}),
+            "price": forms.NumberInput(
+                attrs={"class": "form-input", "placeholder": "0.00", "step": "0.01"}
+            ),
+            "delivery_date": forms.DateInput(
+                format="%d-%m-%Y",
+                attrs={"class": "form-input js-date", "type": "text", "placeholder": "DD-MM-YYYY"}
+            ),
+        }
+
+    def __init__(self, *args, **kwargs):
+        self.order = kwargs.pop("order", None)
+        super().__init__(*args, **kwargs)
+        self.fields["garment_type"].queryset = GarmentType.objects.filter(is_deleted=False)
+        self.fields["delivery_date"].input_formats = ["%d-%m-%Y", "%Y-%m-%d"]
+
+        if self.order:
+            self.fields["base_measurement"].queryset = CustomerMeasurement.objects.filter(
+                is_deleted=False, customer=self.order.customer
+            )
+
+        # Make base_measurement optional for quick create (can be set later)
+        self.fields["base_measurement"].required = False
+        self.fields["price"].required = False
+        self.fields["delivery_date"].required = False
+
+    def clean_price(self):
+        price = self.cleaned_data.get("price")
+        if price is not None and price <= 0:
+            raise forms.ValidationError("Price must be greater than 0.")
+        return price
+
+    def clean(self):
+        cleaned_data = super().clean()
+        if not cleaned_data.get("delivery_date"):
+            cleaned_data["delivery_date"] = _one_month_from_today()
+        return cleaned_data
+
+
+class OrderItemMediaForm(forms.ModelForm):
+    """Upload sample image and cloth image for an existing order item."""
+
+    class Meta:
+        """Meta options for OrderItemMediaForm."""
+
+        model = OrderItem
+        fields = ["is_sample_given", "sample_image", "cloth_image"]
+        widgets = {
+            "is_sample_given": forms.CheckboxInput(attrs={"class": "checkbox-input"}),
+            "sample_image": forms.ClearableFileInput(attrs={"class": "form-input"}),
+            "cloth_image": forms.ClearableFileInput(attrs={"class": "form-input"}),
+        }
+
+
+class OrderItemInstructionsForm(forms.ModelForm):
+    """Edit instructions and voice note for an existing order item."""
+
+    class Meta:
+        """Meta options for OrderItemInstructionsForm."""
+
+        model = OrderItem
+        fields = ["special_notes", "style_notes", "voice_note"]
+        widgets = {
+            "special_notes": forms.Textarea(
+                attrs={"class": "form-textarea", "placeholder": "Tailor instructions...", "rows": 3}
+            ),
+            "style_notes": forms.Textarea(
+                attrs={"class": "form-textarea", "placeholder": "Design/style notes...", "rows": 3}
+            ),
+            "voice_note": forms.ClearableFileInput(
+                attrs={"class": "form-input", "accept": "audio/*", "capture": "microphone"}
+            ),
+        }
+
+    def clean_special_notes(self):
+        notes = self.cleaned_data.get("special_notes", "")
+        return strip_tags(notes) if notes else notes
+
+    def clean_style_notes(self):
+        notes = self.cleaned_data.get("style_notes", "")
+        return strip_tags(notes) if notes else notes
+
+
+class OrderItemMeasurementsForm(forms.ModelForm):
+    """Change the measurement profile linked to an order item."""
+
+    class Meta:
+        """Meta options for OrderItemMeasurementsForm."""
+
+        model = OrderItem
+        fields = ["base_measurement"]
+        widgets = {
+            "base_measurement": forms.Select(attrs={"class": "form-select"}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        self.order = kwargs.pop("order", None)
+        super().__init__(*args, **kwargs)
+        if self.order:
+            self.fields["base_measurement"].queryset = CustomerMeasurement.objects.filter(
+                is_deleted=False, customer=self.order.customer
+            )
+        self.fields["base_measurement"].required = False
+
+
 class OrderItemAddOnForm(forms.ModelForm):
     """Form for adding an add-on charge to an order item."""
 

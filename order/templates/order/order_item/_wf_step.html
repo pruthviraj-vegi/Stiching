@@ -1,3 +1,4 @@
+{% load custom_filters %}
 {# Reusable workflow step partial — included from orderitem_detail.html #}
 {# Context: stage, step_num, step_state, item, order, stage_history, stage_masters #}
 
@@ -9,17 +10,17 @@
 
     {% if step_state == "completed" %}
         {# Show who completed it #}
-        {% for h in stage_history %}
-            {% if h.stage_id == stage.id and h.completed_at %}
+        {% with h=stage_history|latest_completed_stage_history:stage.id %}
+            {% if h %}
                 <div class="wf-info">{{ h.assigned_to.first_name|default:"Auto" }}</div>
                 <div class="wf-info text-muted" style="font-size: 10px;">{{ h.completed_at|date:"d M y, H:i" }}</div>
             {% endif %}
-        {% endfor %}
+        {% endwith %}
 
     {% elif step_state == "active" %}
         {# Current stage — show assignment or action buttons #}
-        {% for h in stage_history %}
-            {% if h.stage_id == stage.id and not h.completed_at and h.assigned_to %}
+        {% with h=stage_history|latest_active_stage_history:stage.id %}
+            {% if h and h.assigned_to %}
                 <div class="wf-info">{{ h.assigned_to.first_name|default:h.assigned_to.phone_number }}</div>
                 {# Complete / Promote button #}
                 {% if perms.order.change_order or user.is_superuser %}
@@ -31,7 +32,7 @@
                 </div>
                 {% endif %}
             {% endif %}
-        {% endfor %}
+        {% endwith %}
 
         {# If no one assigned yet, show assign button #}
         {% if stage.role %}

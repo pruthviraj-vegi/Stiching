@@ -5,7 +5,7 @@ Pure Django SSR with class-based views.
 
 from django.views.generic import ListView, CreateView, UpdateView, DeleteView, DetailView, View, TemplateView
 from django.urls import reverse_lazy, reverse
-from django.http import HttpResponseRedirect
+from django.http import HttpResponseRedirect, JsonResponse
 from django.core.exceptions import PermissionDenied
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
@@ -24,7 +24,13 @@ from .models import (
     DesignWork, OrderService,
     Stage, OrderItemStageHistory,
 )
-from .forms import OrderCreateForm, OrderUpdateForm, OrderItemForm, OrderServiceForm
+from .forms import (
+    OrderCreateForm, OrderUpdateForm,
+    OrderItemForm,
+    OrderItemMediaForm, OrderItemInstructionsForm,
+    OrderItemMeasurementsForm,
+    OrderServiceForm,
+)
 from .services import (
     workflow_svc,
     order_svc,
@@ -183,24 +189,13 @@ class OrderConfirmView(RequiredPermissionMixin, View):
     required_permission = "order.change_order"
 
     def post(self, request, pk):
-        """Confirm the order and send receipt to the thermal printer."""
+        """Confirm the order silently — no messages, no dialog."""
         order = get_object_or_404(Order, pk=pk, is_deleted=False)
         try:
-            confirmed = order_svc.confirm(order)
-            if confirmed:
-                messages.success(request, "Order confirmed successfully.")
-                # Auto-print receipt to thermal printer
-                from report.printer import print_order_receipt
-                result = print_order_receipt(order)
-                if result["success"]:
-                    messages.info(request, "Receipt sent to printer.")
-                else:
-                    messages.warning(request, f"Receipt print failed: {result['message']}")
-        except ValidationError as e:
-            messages.error(request, str(e.message) if hasattr(e, 'message') else str(e))
+            order_svc.confirm(order)
+        except ValidationError:
             return redirect("order:detail", pk=pk)
         except Exception:
-            messages.error(request, "Unable to confirm order due to an unexpected error.")
             return redirect("order:detail", pk=pk)
         return redirect("order:detail", pk=pk)
 
@@ -357,6 +352,12 @@ class OrderItemDetailView(RequiredPermissionMixin, DetailView):
         context = super().get_context_data(**kwargs)
         context["order"] = self.object.order
 
+        # ── Permission: can user edit item details? ──
+        user = self.request.user
+        can_edit = user.has_perm("order.change_orderitem") or user.is_superuser
+        context["can_edit_detail"] = can_edit and not self.object.is_delivered
+        context["can_edit_design_work"] = can_edit and self.object.can_edit_design_work
+
         # Get design work (may not exist)
         try:
             context["design_work"] = self.object.design_work
@@ -368,6 +369,13 @@ class OrderItemDetailView(RequiredPermissionMixin, DetailView):
             "stage", "assigned_to"
         ).order_by("started_at")
         context["stage_history"] = stage_history_qs
+
+        # Deduplicate assignments to show only the latest one per stage in Item Details
+        unique_assignments = {}
+        for h in stage_history_qs:
+            if h.assigned_to_id:
+                unique_assignments[h.stage_id] = h
+        context["unique_assignments"] = sorted(unique_assignments.values(), key=lambda x: x.started_at)
         
         context["has_active_assignment"] = any(
             h.stage_id == self.object.current_stage_id 
@@ -463,6 +471,153 @@ class OrderItemCreateView(RequiredPermissionMixin, CreateView):
         return context
 
 
+# ─────────────────────────────────────────────
+# ORDER ITEM DETAIL EDITING VIEWS
+# Post-creation: add images, voice notes, design work,
+# instructions, and measurements to an existing item.
+# Each view is permission-gated with change_orderitem.
+# ─────────────────────────────────────────────
+
+class _ItemDetailEditMixin:
+    """Shared guard: item must exist, not delivered."""
+
+    def get_queryset(self):
+        return OrderItem.objects.filter(is_deleted=False, order_id=self.kwargs["order_pk"])
+
+    def get_object(self, queryset=None):
+        obj = super().get_object(queryset)
+        if obj.is_delivered:
+            raise PermissionDenied("Delivered items cannot be modified.")
+        return obj
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["item"] = self.object
+        context["order"] = self.object.order
+        return context
+
+    def get_success_url(self):
+        return reverse("order:item_detail", args=[self.kwargs["order_pk"], self.object.pk])
+
+    def form_invalid(self, form):
+        for field, errors in form.errors.items():
+            for error in errors:
+                messages.error(self.request, f"{field}: {error}")
+        return redirect(self.get_success_url())
+
+
+class OrderItemAddMediaView(RequiredPermissionMixin, _ItemDetailEditMixin, UpdateView):
+    """Upload sample image and/or cloth image for an item."""
+
+    required_permission = "order.change_orderitem"
+    model = OrderItem
+    form_class = OrderItemMediaForm
+    template_name = "order/order_item/orderitem_detail.html"
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        from .services import order_item_svc
+        order_item_svc.save_design_images(self.object, self.request.FILES.getlist("design_images"))
+        order_item_svc.delete_design_images(self.object, self.request.POST)
+        messages.success(self.request, "Media updated.")
+        return response
+
+
+class OrderItemAddInstructionsView(RequiredPermissionMixin, _ItemDetailEditMixin, UpdateView):
+    """Edit instructions (special notes, style notes) and voice note."""
+
+    required_permission = "order.change_orderitem"
+    model = OrderItem
+    form_class = OrderItemInstructionsForm
+    template_name = "order/order_item/orderitem_detail.html"
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        messages.success(self.request, "Instructions updated.")
+        return response
+
+
+class OrderItemChangeMeasurementsView(RequiredPermissionMixin, _ItemDetailEditMixin, UpdateView):
+    """Change the measurement profile linked to this item."""
+
+    required_permission = "order.change_orderitem"
+    model = OrderItem
+    form_class = OrderItemMeasurementsForm
+    template_name = "order/order_item/orderitem_detail.html"
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs['order'] = self.object.order
+        return kwargs
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        messages.success(self.request, "Measurement profile updated.")
+        return response
+
+
+class OrderItemDesignWorkView(RequiredPermissionMixin, _ItemDetailEditMixin, UpdateView):
+    """Enable/disable and configure maggam/machine design work for an item."""
+
+    required_permission = "order.change_orderitem"
+    model = OrderItem
+    template_name = "order/order_item/orderitem_detail.html"
+    fields = []  # We handle design work via service layer + POST
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        try:
+            dw = self.object.design_work
+            context["design_work"] = dw
+            context["has_design_work"] = True
+        except DesignWork.DoesNotExist:
+            context["design_work"] = None
+            context["has_design_work"] = False
+        return context
+
+    def post(self, request, *args, **kwargs):
+        self.object = self.get_object()
+        if not self.object.can_edit_design_work:
+            raise PermissionDenied("Design work cannot be edited because it or subsequent processes have already been completed.")
+        has_dw = request.POST.get("has_design_work") == "on"
+
+        if has_dw:
+            work_type = request.POST.get("design_work_type")
+            amount = request.POST.get("design_amount") or 0
+            design_image = request.FILES.get("design_image")
+
+            if not work_type:
+                messages.error(request, "Work type is required.")
+                return redirect(self.get_success_url())
+
+            try:
+                amount = float(amount)
+            except ValueError:
+                amount = 0
+
+            # Always pass is_update=True so get_or_create is used
+            cleaned = {
+                "has_design_work": True,
+                "design_work_type": work_type,
+                "design_amount": amount,
+                "design_image": design_image,
+            }
+            with transaction.atomic():
+                order_item_svc.save_design_work(self.object, cleaned, is_update=True)
+                if not self.object.workflow:
+                    order_item_svc.initialize_workflow(self.object)
+                self.object.order.recalculate_total()
+            messages.success(request, "Design work updated.")
+        else:
+            # Remove design work
+            with transaction.atomic():
+                order_item_svc.save_design_work(self.object, {"has_design_work": False}, is_update=True)
+                self.object.order.recalculate_total()
+            messages.success(request, "Design work removed.")
+
+        return redirect(self.get_success_url())
+
+
 class OrderItemUpdateView(RequiredPermissionMixin, UpdateView):
     """Update an order item."""
 
@@ -548,6 +703,53 @@ class OrderItemDeleteView(RequiredPermissionMixin, DeleteView):
         order.recalculate_total()
         messages.success(self.request, "Order item deleted successfully.")
         return HttpResponseRedirect(self.get_success_url())
+
+
+class OrderItemMeasurementsAPIView(RequiredPermissionMixin, View):
+    """
+    API endpoint that returns measurement data for an order item as JSON.
+    Used by the detail page to refresh the measurements section without a page reload.
+    
+    GET /order/api/item/<pk>/measurements/
+    """
+
+    required_permission = "order.view_orderitem"
+
+    def get(self, request, pk):
+        item = get_object_or_404(OrderItem, pk=pk, is_deleted=False)
+
+        profile = item.base_measurement
+        if profile is None:
+            return JsonResponse({
+                "ok": True,
+                "has_measurements": False,
+                "profile_pk": None,
+                "profile_label": None,
+                "measurements": [],
+            })
+
+        values = (
+            MeasurementValue.objects
+            .filter(customer_measurement=profile)
+            .select_related("field")
+            .order_by("field__display_label")
+        )
+
+        measurements = [
+            {
+                "field_label": mv.field.display_label,
+                "value": str(mv.value),
+            }
+            for mv in values
+        ]
+
+        return JsonResponse({
+            "ok": True,
+            "has_measurements": True,
+            "profile_pk": profile.pk,
+            "profile_label": profile.label,
+            "measurements": measurements,
+        })
 
 
 class OrderItemMarkDeliveredView(RequiredPermissionMixin, View):

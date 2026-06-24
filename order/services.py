@@ -300,6 +300,70 @@ class OrderItemService:
 
     # ── design work ───────────────────────────
     @staticmethod
+    def adjust_stage_for_workflow_change(item, old_workflow):
+        """
+        Adjust current_stage and stage_history of a confirmed item
+        when its workflow is changed.
+        """
+        from .models import Stage, OrderItemStageHistory, Order
+
+        if not item.order_id or item.order.status == Order.Status.DRAFT:
+            return
+
+        new_workflow = item.workflow
+        if old_workflow == new_workflow:
+            return
+
+        # If the item was in a design stage (Maggam Work or Machine Work) and design work is removed:
+        # We need to move it to Cutting.
+        if old_workflow and old_workflow.name in ["Maggam Flow", "Machine Flow"] and (not new_workflow or new_workflow.name == "Direct Flow"):
+            if item.current_stage and item.current_stage.name in ["Maggam Work", "Machine Work"]:
+                cutting_stage = Stage.objects.filter(name="Cutting").first()
+                if cutting_stage:
+                    OrderItemService._transition_item_stage(item, cutting_stage)
+
+        # If we are adding design work (Direct Flow -> Maggam/Machine Flow),
+        # or changing design work type (Maggam -> Machine, Machine -> Maggam):
+        elif new_workflow and new_workflow.name in ["Maggam Flow", "Machine Flow"]:
+            # If the item is before Ready stage, transition it to the design stage
+            if item.current_stage and item.current_stage.order < 5:
+                target_stage_name = "Maggam Work" if new_workflow.name == "Maggam Flow" else "Machine Work"
+                target_stage = Stage.objects.filter(name=target_stage_name).first()
+                if target_stage:
+                    OrderItemService._transition_item_stage(item, target_stage)
+
+    @staticmethod
+    def _transition_item_stage(item, target_stage):
+        """Helper to change current stage, close current history, and open new history."""
+        from .models import OrderItemStageHistory
+        from django.utils import timezone
+
+        if item.current_stage == target_stage:
+            return
+
+        # Close current open stage history entry
+        current_history = OrderItemStageHistory.objects.filter(
+            order_item=item,
+            stage=item.current_stage,
+            completed_at__isnull=True
+        ).last()
+        if current_history:
+            current_history.completed_at = timezone.now()
+            current_history.save(update_fields=["completed_at"])
+
+        # Update item's current stage
+        item.current_stage = target_stage
+        item.save(update_fields=["current_stage", "updated_at"])
+
+        # Create new history entry
+        OrderItemStageHistory.objects.create(
+            order_item=item,
+            stage=target_stage,
+            started_at=timezone.now()
+        )
+
+    # ── design work ───────────────────────────
+    @staticmethod
     def save_design_work(item, cleaned_data, *, is_update=False):
         """
         Create or update DesignWork from form cleaned_data.
@@ -320,8 +384,10 @@ class OrderItemService:
                 # Revert workflow back to Direct Flow
                 wf = Workflow.objects.filter(name="Direct Flow").first()
                 if wf:
+                    old_wf = item.workflow
                     item.workflow = wf
                     item.save(update_fields=["workflow"])
+                    OrderItemService.adjust_stage_for_workflow_change(item, old_wf)
             return None
 
         work_type = cleaned_data["design_work_type"]
@@ -355,8 +421,10 @@ class OrderItemService:
         else:
             wf = Workflow.objects.filter(name="Machine Flow").first()
         if wf:
+            old_wf = item.workflow
             item.workflow = wf
             item.save(update_fields=["workflow"])
+            OrderItemService.adjust_stage_for_workflow_change(item, old_wf)
 
         return dw
 

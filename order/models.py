@@ -433,6 +433,39 @@ class OrderItem(SoftDeleteModel):
         base = self.price + self.add_on_total + self.design_total
         return base + (self.urgency_surcharge if self.is_urgent else 0)
 
+    @property
+    def can_edit_design_work(self):
+        """
+        Check if design work (Maggam/Machine) can be edited/added/removed for this item.
+        It is NOT editable if:
+        - The item is delivered.
+        - Cutting has already been completed (current stage order > Cutting's order).
+        - Design work (Maggam/Machine) has already been completed (current stage order > Maggam/Machine Work's order).
+        """
+        if self.is_delivered:
+            return False
+
+        if not self.current_stage:
+            return True  # Draft or uninitialized
+
+        # Get Cutting stage order
+        cutting_stage = Stage.objects.filter(name="Cutting").first()
+        if cutting_stage and self.current_stage.order > cutting_stage.order:
+            return False
+
+        # If workflow is Maggam/Machine Flow, check if the design stage is already completed
+        if self.workflow:
+            if self.workflow.name == "Maggam Flow":
+                maggam_stage = Stage.objects.filter(name="Maggam Work").first()
+                if maggam_stage and self.current_stage.order > maggam_stage.order:
+                    return False
+            elif self.workflow.name == "Machine Flow":
+                machine_stage = Stage.objects.filter(name="Machine Work").first()
+                if machine_stage and self.current_stage.order > machine_stage.order:
+                    return False
+
+        return True
+
     # ── Workflow helpers ──
 
     def get_next_stage(self):

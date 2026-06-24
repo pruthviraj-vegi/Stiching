@@ -20,9 +20,16 @@ urlpatterns = [
 
     # Order Items (scoped to order)
     path("<int:order_pk>/items/<int:pk>/", views.OrderItemDetailView.as_view(), name="item_detail"),
+    path("api/item/<int:pk>/measurements/", views.OrderItemMeasurementsAPIView.as_view(), name="item_measurements_api"),
     path("<int:order_pk>/items/add/", views.OrderItemCreateView.as_view(), name="item_add"),
     path("<int:order_pk>/items/<int:pk>/edit/", views.OrderItemUpdateView.as_view(), name="item_update"),
     path("<int:order_pk>/items/<int:pk>/delete/", views.OrderItemDeleteView.as_view(), name="item_delete"),
+    
+    # Order Item detail-editing (post-creation)
+    path("<int:order_pk>/items/<int:pk>/add-media/", views.OrderItemAddMediaView.as_view(), name="item_add_media"),
+    path("<int:order_pk>/items/<int:pk>/instructions/", views.OrderItemAddInstructionsView.as_view(), name="item_instructions"),
+    path("<int:order_pk>/items/<int:pk>/design-work/", views.OrderItemDesignWorkView.as_view(), name="item_design_work"),
+    path("<int:order_pk>/items/<int:pk>/change-measurements/", views.OrderItemChangeMeasurementsView.as_view(), name="item_change_measurements"),
     
     path("<int:order_pk>/items/<int:pk>/mark-delivered/", views.OrderItemMarkDeliveredView.as_view(), name="item_mark_delivered"),
     

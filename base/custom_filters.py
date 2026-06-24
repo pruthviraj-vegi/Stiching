@@ -428,3 +428,32 @@ def get_sale_percentage_label(remaining_quantity, total_quantity):
             return "danger"  # Red - Poor, slow moving stock
     except (ValueError, TypeError):
         return "secondary"
+
+
+@register.filter(name="latest_completed_stage_history")
+def latest_completed_stage_history(stage_history, stage_id):
+    """
+    Returns the latest completed history entry for a given stage_id.
+    """
+    if not stage_history:
+        return None
+    completed_entries = [
+        h for h in stage_history 
+        if h.stage_id == stage_id and h.completed_at is not None
+    ]
+    return completed_entries[-1] if completed_entries else None
+
+
+@register.filter(name="latest_active_stage_history")
+def latest_active_stage_history(stage_history, stage_id):
+    """
+    Returns the latest active history entry for a given stage_id.
+    """
+    if not stage_history:
+        return None
+    active_entries = [
+        h for h in stage_history 
+        if h.stage_id == stage_id and h.completed_at is None
+    ]
+    return active_entries[-1] if active_entries else None
+

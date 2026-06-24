@@ -321,13 +321,6 @@
                 </a>
                 {% endif %}
                 {% endif %}
-                <form method="post" action="{% url 'report:print_measurements' item.pk %}" style="margin:0;">
-                    {% csrf_token %}
-                    <button type="submit" class="btn btn-filled-accent font-sans font-500 text-13 flex items-center gap-6" style="border: none; cursor: pointer;">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
-                        Print Measurements
-                    </button>
-                </form>
                 <a href="{% url 'order:detail' order.pk %}" class="btn btn-outline-accent font-sans font-500 text-13" style="text-decoration: none;">← Back</a>
             </div>
         </div>
@@ -371,12 +364,19 @@
     </div>
     {% endif %}
 
-    {% if item.sample_image or item.cloth_image or design_work or item.design_images.all or item.is_sample_given %}
+    {% if item.sample_image or item.cloth_image or design_work or item.design_images.all or item.is_sample_given or can_edit_detail %}
     <div class="section-card">
         <div class="section-header">
             <h3 class="font-serif text-16 font-600" style="margin: 0;">Reference Media</h3>
+            {% if can_edit_detail %}
+            <button type="button" onclick="document.getElementById('mediaEditModal').showModal()" class="btn btn-outline-accent font-sans font-500 text-13 flex items-center gap-6" style="border: 1px solid var(--border); padding: 4px 12px; background: white;">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                {% if item.sample_image or item.cloth_image or item.is_sample_given %}Edit{% else %}Add{% endif %}
+            </button>
+            {% endif %}
         </div>
         <div class="section-body" style="padding: 16px 24px;">
+            {% if item.sample_image or item.cloth_image or design_work or item.design_images.all or item.is_sample_given %}
             <div class="media-gallery">
                 {% if item.sample_image %}
                 <div class="media-card">
@@ -417,6 +417,12 @@
                     {% endfor %}
                 {% endif %}
             </div>
+            {% else %}
+            <p class="text-muted text-14" style="margin: 0; text-align: center; padding: 20px 0;">
+                No media uploaded yet.
+                <a href="javascript:void(0)" onclick="document.getElementById('mediaEditModal').showModal()" class="text-accent font-500" style="text-decoration: none;">Add sample or cloth images →</a>
+            </p>
+            {% endif %}
         </div>
     </div>
     {% endif %}
@@ -432,24 +438,7 @@
                 </div>
                 <div class="section-body">
                     <div class="detail-grid">
-                        {% for h in stage_history %}
-                        {% if h.assigned_to %}
-                        <div class="meta-item">
-                            <span class="meta-label">{{ h.stage.name }} Master</span>
-                            <span class="meta-value">
-                                {{ h.assigned_to.first_name|default:h.assigned_to.phone_number }}
-                                {% if h.completed_at %}
-                                <span style="color: #4CAF50; font-size: 11px;">✓</span>
-                                {% endif %}
-                            </span>
-                        </div>
-                        {% endif %}
-                        {% empty %}
-                        <div class="meta-item">
-                            <span class="meta-label">Assignments</span>
-                            <span class="meta-value text-muted">No assignments yet</span>
-                        </div>
-                        {% endfor %}
+
                         {% if design_work %}
                         <div class="meta-item">
                             <span class="meta-label">Work Type</span>
@@ -473,7 +462,7 @@
             </div>
 
             <!-- Measurements -->
-            <div class="section-card">
+            <div class="section-card" id="measurements-section">
                 <div class="section-header">
                     <div>
                         <h3 class="font-serif text-16 font-600" style="margin: 0; display: inline-block; margin-right: 12px;">Measurements</h3>
@@ -483,15 +472,20 @@
                         <span class="text-13 text-muted">No measurements linked</span>
                         {% endif %}
                     </div>
-                    {% if item.base_measurement %}
-                    <form method="post" action="{% url 'report:print_measurements' item.pk %}" style="margin:0;">
-                        {% csrf_token %}
-                        <button type="submit" class="btn btn-filled-accent font-sans font-500 text-13 flex items-center gap-6" style="border: none; cursor: pointer; padding: 4px 12px;">
+                    <div class="flex items-center gap-8">
+                        {% if can_edit_detail %}
+                        <button type="button" onclick="openMeasurementsModal()" class="btn btn-outline-accent font-sans font-500 text-13 flex items-center gap-6" style="padding: 4px 12px; background: white; border: 1px solid var(--border);">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                            {% if item.base_measurement %}Change{% else %}Set{% endif %}
+                        </button>
+                        {% endif %}
+                        {% if item.base_measurement %}
+                        <button type="button" onclick="printMeasurements(this)" class="btn btn-filled-accent font-sans font-500 text-13 flex items-center gap-6" style="border: none; cursor: pointer; padding: 4px 12px;">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
                             Print
                         </button>
-                    </form>
-                    {% endif %}
+                        {% endif %}
+                    </div>
                 </div>
                 <div class="section-body">
                     {% if item.base_measurement and item.base_measurement.values.all %}
@@ -515,6 +509,12 @@
             <div class="section-card">
                 <div class="section-header">
                     <h3 class="font-serif text-16 font-600" style="margin: 0;">Instructions & Notes</h3>
+                    {% if can_edit_detail %}
+                    <button type="button" onclick="document.getElementById('instructionsEditModal').showModal()" class="btn btn-outline-accent font-sans font-500 text-13 flex items-center gap-6" style="padding: 4px 12px; background: white; border: 1px solid var(--border);">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                        {% if item.style_notes or item.special_notes or item.voice_note %}Edit{% else %}Add{% endif %}
+                    </button>
+                    {% endif %}
                 </div>
                 <div class="section-body">
                     {% if item.style_notes or item.special_notes or item.voice_note %}
@@ -545,6 +545,45 @@
                         <p class="text-muted text-14" style="margin: 0; text-align: center; padding: 20px 0;">
                             No special instructions or notes.
                         </p>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Design Work (Maggam / Machine) -->
+            <div class="section-card">
+                <div class="section-header">
+                    <h3 class="font-serif text-16 font-600" style="margin: 0;">Design Work</h3>
+                    {% if can_edit_design_work %}
+                    <button type="button" onclick="document.getElementById('designWorkEditModal').showModal()" class="btn btn-outline-accent font-sans font-500 text-13 flex items-center gap-6" style="padding: 4px 12px; background: white; border: 1px solid var(--border);">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                        {% if design_work %}Edit{% else %}Add{% endif %}
+                    </button>
+                    {% endif %}
+                </div>
+                <div class="section-body">
+                    {% if design_work %}
+                    <div class="flex items-center gap-16">
+                        {% if design_work.design_image %}
+                        <img src="{{ design_work.thumbnail_url }}" alt="Design" style="width: 80px; height: 80px; object-fit: cover; border-radius: 8px; border: 2px solid #f3e5f5;">
+                        {% endif %}
+                        <div>
+                            <span class="meta-label">Type</span>
+                            <span class="text-14 font-600" style="color: #7B1FA2;">{{ design_work.get_work_type_display }}</span>
+                            {% if design_work.amount %}
+                            <div class="mt-4">
+                                <span class="meta-label">Amount</span>
+                                <span class="text-14 font-500">{{ design_work.amount|currency }}</span>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% else %}
+                    <p class="text-muted text-14" style="margin: 0; text-align: center; padding: 20px 0;">
+                        No design work configured.
+                        {% if can_edit_design_work %}
+                        <a href="javascript:void(0)" onclick="document.getElementById('designWorkEditModal').showModal()" class="text-accent font-500" style="text-decoration: none;">Add maggam or machine work →</a>
+                        {% endif %}
+                    </p>
                     {% endif %}
                 </div>
             </div>
@@ -629,6 +668,519 @@
 <style>
     dialog::backdrop {
         background: rgba(0, 0, 0, 0.4);
+        backdrop-filter: blur(2px);
     }
+    .detail-edit-modal {
+        border: none;
+        background: var(--card-bg);
+        border-radius: var(--radius-lg);
+        box-shadow: 0 20px 50px -10px rgba(0,0,0,0.12), 0 8px 24px -4px rgba(0,0,0,0.06);
+    }
+    .detail-edit-modal .form-group {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+    .existing-image-wrapper {
+        position: relative;
+        display: inline-block;
+    }
+    .existing-image-wrapper img {
+        width: 60px;
+        height: 60px;
+        object-fit: cover;
+        border-radius: 6px;
+        border: 1px solid var(--border);
+        transition: all 0.2s ease;
+        display: block;
+    }
+    .remove-checkbox {
+        display: none;
+    }
+    .remove-badge {
+        position: absolute;
+        top: -6px;
+        right: -6px;
+        z-index: 20;
+        width: 18px;
+        height: 18px;
+        background: #C62828;
+        color: white;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        font-size: 11px;
+        font-weight: bold;
+        opacity: 0;
+        transform: scale(0.8);
+        transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+    .existing-image-wrapper:hover .remove-badge {
+        opacity: 1;
+        transform: scale(1);
+    }
+    .remove-checkbox:checked ~ img {
+        opacity: 0.3;
+        filter: grayscale(100%);
+    }
+    .remove-checkbox:checked ~ .remove-badge {
+        opacity: 1;
+        transform: scale(1) rotate(45deg);
+        background: #555;
+    }
+    
+    /* ── Custom File Upload Box ── */
+    .image-upload-box {
+        position: relative; border: 2px dashed var(--border); border-radius: var(--radius-md);
+        background: #FAFAFA; padding: 24px 16px; text-align: center; cursor: pointer;
+        transition: all 0.2s ease; display: flex; flex-direction: column; align-items: center; justify-content: center;
+        min-height: 100px;
+    }
+    .image-upload-box:hover { border-color: var(--accent); background: rgba(192, 98, 47, 0.03); }
+    .image-upload-box input[type="file"] {
+        position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+        opacity: 0; cursor: pointer; z-index: 10;
+    }
+    .image-upload-icon { color: var(--muted-text); margin-bottom: 8px; transition: color 0.2s; }
+    .image-upload-box:hover .image-upload-icon { color: var(--accent); }
+    .image-upload-text { font-size: 13px; font-weight: 500; color: #333; pointer-events: none; }
+    .image-upload-hint { font-size: 11px; color: var(--muted-text); pointer-events: none; margin-top: 4px; }
 </style>
+
+<!-- Reference Media Edit Modal -->
+<dialog id="mediaEditModal" class="detail-edit-modal" style="padding: 0; max-width: 500px; width: 100%; margin: auto;">
+    <div style="padding: 24px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding-bottom: 12px; border-bottom: 1px solid var(--border);">
+            <h3 class="font-serif text-18 font-600" style="margin: 0;">Update Reference Media</h3>
+            <button type="button" onclick="document.getElementById('mediaEditModal').close()" style="background: none; border: none; cursor: pointer; font-size: 20px; color: var(--muted-text);">&times;</button>
+        </div>
+        <form method="post" action="{% url 'order:item_add_media' order.pk item.pk %}" enctype="multipart/form-data">
+            {% csrf_token %}
+            <div class="form-group full-width mb-16">
+                <label class="form-label">Sample Image</label>
+                {% if item.sample_image %}
+                <div class="flex items-center gap-12 mb-12">
+                    <img src="{{ item.sample_thumbnail_url }}" alt="Current sample" style="width: 60px; height: 60px; object-fit: cover; border-radius: 6px;">
+                    <span class="text-13 font-500">Current: {{ item.sample_image.name|cut:"orders/samples/" }}</span>
+                </div>
+                {% endif %}
+                <div class="flex items-center gap-8 mb-8" style="margin-top: 6px;">
+                    <input type="checkbox" name="is_sample_given" id="id_is_sample_given" class="checkbox-input" {% if item.is_sample_given %}checked{% endif %}>
+                    <label for="id_is_sample_given" class="text-13 font-500">Sample garment given (no photo needed)</label>
+                </div>
+                <div class="image-upload-box" style="padding: 16px; min-height: 80px;">
+                    <svg class="image-upload-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                    <div class="image-upload-text">Upload Sample Image</div>
+                    <input type="file" name="sample_image" accept="image/*">
+                </div>
+            </div>
+
+            <div class="form-group full-width mb-24">
+                <label class="form-label">Cloth Image</label>
+                {% if item.cloth_image %}
+                <div class="flex items-center gap-12 mb-12">
+                    <img src="{{ item.cloth_thumbnail_url }}" alt="Current cloth" style="width: 60px; height: 60px; object-fit: cover; border-radius: 6px;">
+                    <span class="text-13 font-500">Current: {{ item.cloth_image.name|cut:"orders/cloth/" }}</span>
+                </div>
+                {% endif %}
+                <div class="image-upload-box" style="padding: 16px; min-height: 80px;">
+                    <svg class="image-upload-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                    <div class="image-upload-text">Upload Cloth Image</div>
+                    <input type="file" name="cloth_image" accept="image/*">
+                </div>
+            </div>
+
+            <div class="form-group full-width mb-24">
+                <label class="form-label">Design References</label>
+                {% if item.design_images.all %}
+                <div class="flex items-center gap-12 mb-12 flex-wrap" style="gap: 8px;">
+                    {% for img in item.design_images.all %}
+                    <div class="existing-image-wrapper">
+                        <input type="checkbox" name="delete_design_image_{{ img.pk }}" id="del_design_modal_{{ img.pk }}" class="remove-checkbox">
+                        <img src="{{ img.thumbnail_url }}" alt="Ref">
+                        <label for="del_design_modal_{{ img.pk }}" class="remove-badge" title="Remove">&times;</label>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+                <div class="image-upload-box" style="padding: 16px; min-height: 100px;">
+                    <svg class="image-upload-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
+                    <div class="image-upload-text">Upload References</div>
+                    <div class="image-upload-hint">Multiple allowed</div>
+                    <input type="file" name="design_images" multiple accept="image/*">
+                </div>
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 12px; padding-top: 12px; border-top: 1px solid var(--border);">
+                <button type="button" class="btn" style="background: #f5f5f5; border: 1px solid #ddd; color: #333;" onclick="document.getElementById('mediaEditModal').close()">Cancel</button>
+                <button type="submit" class="btn btn-filled-accent">Save Media</button>
+            </div>
+        </form>
+    </div>
+</dialog>
+
+<!-- Instructions & Notes Edit Modal -->
+<dialog id="instructionsEditModal" class="detail-edit-modal" style="padding: 0; max-width: 540px; width: 100%; margin: auto;">
+    <div style="padding: 24px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding-bottom: 12px; border-bottom: 1px solid var(--border);">
+            <h3 class="font-serif text-18 font-600" style="margin: 0;">Update Instructions & Notes</h3>
+            <button type="button" onclick="document.getElementById('instructionsEditModal').close()" style="background: none; border: none; cursor: pointer; font-size: 20px; color: var(--muted-text);">&times;</button>
+        </div>
+        <form method="post" action="{% url 'order:item_instructions' order.pk item.pk %}" enctype="multipart/form-data">
+            {% csrf_token %}
+            <div class="form-group full-width mb-16">
+                <label class="form-label">Style / Design Notes</label>
+                <textarea name="style_notes" class="form-textarea" rows="3" placeholder="Design/style notes...">{{ item.style_notes|default:'' }}</textarea>
+            </div>
+
+            <div class="form-group full-width mb-16">
+                <label class="form-label">Tailor Special Instructions</label>
+                <textarea name="special_notes" class="form-textarea" rows="3" placeholder="Tailor instructions...">{{ item.special_notes|default:'' }}</textarea>
+            </div>
+
+            <div class="form-group full-width mb-24">
+                <label class="form-label">Voice Note</label>
+                {% if item.voice_note %}
+                <div class="mb-12">
+                    <audio controls style="width: 100%; max-width: 400px; border-radius: 30px;">
+                        <source src="{{ item.voice_note.url }}" type="audio/mpeg">
+                    </audio>
+                </div>
+                {% endif %}
+                <div class="image-upload-box" style="padding: 16px; min-height: 80px;">
+                    <svg class="image-upload-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg>
+                    <div class="image-upload-text">Upload Audio</div>
+                    <input type="file" name="voice_note" accept="audio/*" capture="microphone">
+                </div>
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 12px; padding-top: 12px; border-top: 1px solid var(--border);">
+                <button type="button" class="btn" style="background: #f5f5f5; border: 1px solid #ddd; color: #333;" onclick="document.getElementById('instructionsEditModal').close()">Cancel</button>
+                <button type="submit" class="btn btn-filled-accent">Save Instructions</button>
+            </div>
+        </form>
+    </div>
+</dialog>
+
+<!-- Design Work Edit Modal -->
+<dialog id="designWorkEditModal" class="detail-edit-modal" style="padding: 0; max-width: 500px; width: 100%; margin: auto;">
+    <div style="padding: 24px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding-bottom: 12px; border-bottom: 1px solid var(--border);">
+            <h3 class="font-serif text-18 font-600" style="margin: 0;">Configure Design Work</h3>
+            <button type="button" onclick="document.getElementById('designWorkEditModal').close()" style="background: none; border: none; cursor: pointer; font-size: 20px; color: var(--muted-text);">&times;</button>
+        </div>
+        <form method="post" action="{% url 'order:item_design_work' order.pk item.pk %}" enctype="multipart/form-data">
+            {% csrf_token %}
+            <div class="form-group full-width mb-16">
+                <div class="flex items-center gap-8">
+                    <input type="checkbox" name="has_design_work" id="modal_has_design_work" value="on" class="checkbox-input"
+                           {% if design_work %}checked{% endif %}
+                           onchange="document.getElementById('modal_design_fields').style.display = this.checked ? 'block' : 'none'">
+                    <label for="modal_has_design_work" class="text-14 font-600">Enable Design Work</label>
+                </div>
+            </div>
+
+            <div id="modal_design_fields" style="{% if not design_work %}display:none;{% endif %}">
+                <div class="form-group full-width mb-16">
+                    <label class="form-label">Work Type *</label>
+                    <select name="design_work_type" class="form-select">
+                        <option value="">---------</option>
+                        <option value="maggam" {% if design_work and design_work.work_type == 'maggam' %}selected{% endif %}>Maggam</option>
+                        <option value="machine" {% if design_work and design_work.work_type == 'machine' %}selected{% endif %}>Machine</option>
+                    </select>
+                </div>
+
+                <div class="form-group full-width mb-16">
+                    <label class="form-label">Design Amount</label>
+                    <input type="number" name="design_amount" class="form-input" step="0.01" placeholder="0.00"
+                           value="{{ design_work.amount|default:'0' }}">
+                </div>
+
+                <div class="form-group full-width mb-24">
+                    <label class="form-label">Design Image</label>
+                    {% if design_work and design_work.design_image %}
+                    <div class="text-13 text-muted mb-8">Current image uploaded. Upload a new one to replace it.</div>
+                    {% endif %}
+                    <input type="file" name="design_image" class="form-input" accept="image/*">
+                </div>
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 12px; padding-top: 12px; border-top: 1px solid var(--border);">
+                <button type="button" class="btn" style="background: #f5f5f5; border: 1px solid #ddd; color: #333;" onclick="document.getElementById('designWorkEditModal').close()">Cancel</button>
+                <button type="submit" class="btn btn-filled-accent">Save Design Work</button>
+            </div>
+        </form>
+    </div>
+</dialog>
+
+<!-- Measurements Edit Modal -->
+<dialog id="measurementsEditModal" class="detail-edit-modal" style="padding: 0; max-width: 580px; width: 100%; margin: auto;">
+    <div style="padding: 24px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding-bottom: 12px; border-bottom: 1px solid var(--border);">
+            <h3 class="font-serif text-18 font-600" style="margin: 0;">Update Measurements</h3>
+            <button type="button" onclick="document.getElementById('measurementsEditModal').close()" style="background: none; border: none; cursor: pointer; font-size: 20px; color: var(--muted-text);">&times;</button>
+        </div>
+        
+        <div id="modal-measurement-loading" style="text-align: center; padding: 40px 0; color: var(--muted-text); font-size: 14px;">
+            Loading measurement fields...
+        </div>
+        <div id="modal-measurement-placeholder" style="display: none; text-align: center; padding: 20px 0; color: var(--muted-text); font-size: 14px;"></div>
+
+        <form id="modal-measurement-form" style="display: none;" onsubmit="saveModalMeasurements(event)">
+            <div id="modal-measurement-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 16px; margin-bottom: 24px; max-height: 50vh; overflow-y: auto; padding-right: 6px;">
+                <!-- Dynamically populated fields -->
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 12px; padding-top: 12px; border-top: 1px solid var(--border);">
+                <button type="button" class="btn" style="background: #f5f5f5; border: 1px solid #ddd; color: #333;" onclick="document.getElementById('measurementsEditModal').close()">Cancel</button>
+                <button type="submit" id="modal-save-measurements-btn" class="btn btn-filled-accent">Save Measurements</button>
+            </div>
+        </form>
+    </div>
+</dialog>
+
+<script>
+const GARMENT_TYPE_PK = "{{ item.garment_type.pk }}";
+let PROFILE_PK = "{{ item.base_measurement.pk|default:'' }}";
+const CUSTOMER_PK = "{{ order.customer.pk }}";
+const ITEM_PK = "{{ item.pk }}";
+const ORDER_PK = "{{ order.pk }}";
+const CSRF = "{{ csrf_token }}";
+const CAN_EDIT = {% if can_edit_detail %}true{% else %}false{% endif %};
+
+async function openMeasurementsModal() {
+    const modal = document.getElementById('measurementsEditModal');
+    modal.showModal();
+    
+    const loading = document.getElementById('modal-measurement-loading');
+    const placeholder = document.getElementById('modal-measurement-placeholder');
+    const form = document.getElementById('modal-measurement-form');
+    const grid = document.getElementById('modal-measurement-grid');
+
+    loading.style.display = 'block';
+    placeholder.style.display = 'none';
+    form.style.display = 'none';
+
+    try {
+        let fetchUrl = `/measurements/api/fields/${GARMENT_TYPE_PK}/`;
+        const fetches = [fetch(fetchUrl, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })];
+        
+        if (PROFILE_PK) {
+            fetches.push(fetch(`/measurements/api/profile/${PROFILE_PK}/`, { headers: { 'X-Requested-With': 'XMLHttpRequest' } }));
+        }
+
+        const responses = await Promise.all(fetches);
+        const fieldsData = await responses[0].json();
+        let profileData = null;
+        if (responses[1]) {
+            profileData = await responses[1].json();
+        }
+
+        if (fieldsData.ok && fieldsData.fields.length > 0) {
+            const existingValues = {};
+            if (profileData && profileData.ok && profileData.fields) {
+                profileData.fields.forEach(f => {
+                    existingValues[f.field_pk] = f.value;
+                });
+            }
+
+            grid.innerHTML = '';
+            fieldsData.fields.forEach(f => {
+                const thumbHtml = f.image_url ? `<img src="${f.thumbnail_url || f.image_url}" style="width: 20px; height: 20px; object-fit: cover; border-radius: 4px; vertical-align: middle; margin-right: 6px;">` : '';
+                const hintHtml = f.description ? `<span style="display: block; font-size: 11px; color: var(--muted-text); margin-top: 4px;">${f.description}</span>` : '';
+                const existingVal = existingValues[f.field_pk] || '';
+
+                const div = document.createElement('div');
+                div.className = 'form-group';
+                div.innerHTML = `
+                    <label class="form-label" style="font-size: 11px; display: flex; align-items: center;">${thumbHtml}${f.display_label}</label>
+                    <input type="number" step="0.01" placeholder="inches" class="form-input modal-mfield-input"
+                           name="field_${f.field_pk}" data-field-pk="${f.field_pk}" value="${existingVal}" style="width:100%; padding: 8px 12px;">
+                    ${hintHtml}
+                `;
+                grid.appendChild(div);
+            });
+
+            loading.style.display = 'none';
+            form.style.display = 'block';
+            
+            const btn = document.getElementById('modal-save-measurements-btn');
+            btn.textContent = 'Save Measurements';
+            btn.style.background = '';
+            btn.style.borderColor = '';
+            btn.style.opacity = '1';
+            btn.style.pointerEvents = 'auto';
+        } else {
+            loading.style.display = 'none';
+            placeholder.style.display = 'block';
+            placeholder.textContent = 'No measurement fields linked to this garment type.';
+        }
+    } catch (e) {
+        loading.style.display = 'none';
+        placeholder.style.display = 'block';
+        placeholder.textContent = 'Failed to load measurement fields.';
+    }
+}
+
+async function saveModalMeasurements(event) {
+    event.preventDefault();
+    const btn = document.getElementById('modal-save-measurements-btn');
+    btn.style.opacity = '0.6';
+    btn.style.pointerEvents = 'none';
+
+    const formData = new FormData();
+    formData.append('csrfmiddlewaretoken', CSRF);
+
+    const inputs = document.querySelectorAll('.modal-mfield-input');
+    let count = 0;
+    inputs.forEach(input => {
+        if (input.value.trim()) {
+            formData.append(input.name, input.value.trim());
+            count++;
+        }
+    });
+
+    if (count === 0) {
+        btn.style.opacity = '1';
+        btn.style.pointerEvents = 'auto';
+        alert('Please enter at least one measurement value.');
+        return;
+    }
+
+    try {
+        if (PROFILE_PK) {
+            const res = await fetch(`/measurements/api/update/${PROFILE_PK}/`, {
+                method: 'POST',
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                body: formData,
+            });
+            const data = await res.json();
+            if (data.ok) {
+                document.getElementById('measurementsEditModal').close();
+                refreshMeasurementsSection(data.values, data.profile_label);
+            } else {
+                alert(data.error || 'Failed to update measurements');
+                btn.style.opacity = '1';
+                btn.style.pointerEvents = 'auto';
+            }
+        } else {
+            const res = await fetch(`/measurements/api/save/${CUSTOMER_PK}/${GARMENT_TYPE_PK}/`, {
+                method: 'POST',
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                body: formData,
+            });
+            const data = await res.json();
+            if (data.ok && data.profile_pk) {
+                const linkData = new FormData();
+                linkData.append('csrfmiddlewaretoken', CSRF);
+                linkData.append('base_measurement', data.profile_pk);
+
+                await fetch(`/order/${ORDER_PK}/items/${ITEM_PK}/change-measurements/`, {
+                    method: 'POST',
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                    body: linkData,
+                });
+                
+                PROFILE_PK = String(data.profile_pk);
+                document.getElementById('measurementsEditModal').close();
+                refreshMeasurementsSection(data.values, data.profile_label);
+            } else {
+                alert(data.error || 'Failed to save measurements');
+                btn.style.opacity = '1';
+                btn.style.pointerEvents = 'auto';
+            }
+        }
+    } catch (e) {
+        alert('An error occurred while saving measurements.');
+        btn.style.opacity = '1';
+        btn.style.pointerEvents = 'auto';
+    }
+}
+
+function refreshMeasurementsSection(values, profileLabel) {
+    const section = document.getElementById('measurements-section');
+    const headerDiv = section.querySelector('.section-header > div');
+    const body = section.querySelector('.section-body');
+    const actionsDiv = section.querySelector('.section-header .flex.items-center.gap-8');
+
+    // Update profile label in header
+    headerDiv.innerHTML = '<h3 class="font-serif text-16 font-600" style="margin: 0; display: inline-block; margin-right: 12px;">Measurements</h3>' +
+        '<span class="text-13 text-muted">Profile: <strong>' + profileLabel + '</strong></span>';
+
+    // Update measurement grid
+    if (values && values.length > 0) {
+        let gridHtml = '<div class="measurements-grid">';
+        values.forEach(function(m) {
+            gridHtml += '<div class="measurement-item">' +
+                '<span class="m-label">' + m.display_label + '</span>' +
+                '<span class="m-val">' + m.value + ' <small style="color:var(--muted-text); font-weight:normal; font-size:10px;">in</small></span>' +
+                '</div>';
+        });
+        gridHtml += '</div>';
+        body.innerHTML = gridHtml;
+    } else {
+        body.innerHTML = '<p class="text-muted text-14" style="margin: 0; text-align: center; padding: 20px 0;">No measurements recorded for this item.</p>';
+    }
+
+    // Update actions: Change button text + Print button visibility
+    let actionsHtml = '';
+    if (CAN_EDIT) {
+        actionsHtml += '<button type="button" onclick="openMeasurementsModal()" class="btn btn-outline-accent font-sans font-500 text-13 flex items-center gap-6" style="padding: 4px 12px; background: white; border: 1px solid var(--border);">' +
+            '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>' +
+            'Change' +
+            '</button>';
+    }
+    actionsHtml += '<button type="button" onclick="printMeasurements(this)" class="btn btn-filled-accent font-sans font-500 text-13 flex items-center gap-6" style="border: none; cursor: pointer; padding: 4px 12px;">' +
+        '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>' +
+        'Print' +
+        '</button>';
+    actionsDiv.innerHTML = actionsHtml;
+}
+
+async function printMeasurements(btn) {
+    const originalHtml = btn.innerHTML;
+    try {
+        const formData = new FormData();
+        formData.append('csrfmiddlewaretoken', CSRF);
+
+        const res = await fetch('/report/item/' + ITEM_PK + '/print/', {
+            method: 'POST',
+            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+            body: formData,
+        });
+        const data = await res.json();
+        if (data.success) {
+            // Flash visual confirmation
+            if (btn) {
+                btn.innerHTML = '✓ Sent';
+                btn.style.background = '#2E7D32';
+                setTimeout(function() {
+                    btn.innerHTML = originalHtml;
+                    btn.style.background = '';
+                }, 2000);
+            }
+        } else {
+            if (btn) {
+                btn.innerHTML = '✗ Failed';
+                btn.style.background = '#C62828';
+                setTimeout(function() {
+                    btn.innerHTML = originalHtml;
+                    btn.style.background = '';
+                }, 2000);
+            }
+        }
+    } catch (e) {
+        if (btn) {
+            btn.innerHTML = '✗ Error';
+            btn.style.background = '#C62828';
+            setTimeout(function() {
+                btn.innerHTML = originalHtml;
+                btn.style.background = '';
+            }, 2000);
+        }
+    }
+}
+</script>
 {% endblock %}

@@ -375,21 +375,6 @@
                 </form>
             </div>
         </div>
-        {% elif order.status == 'confirmed' %}
-        <div class="section-card" style="background: #E3F2FD; border: 1px solid #BBDEFB;">
-            <div class="section-body" style="padding: 20px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center;">
-                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#1565C0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <circle cx="12" cy="12" r="10"></circle>
-                    <polyline points="12 6 12 12 16 14"></polyline>
-                </svg>
-                <h3 class="font-serif text-16 font-600" style="margin: 0; color: #1565C0;">Order Confirmed</h3>
-                <p class="text-13" style="margin: 0; color: #1976D2;">Next step: Assign workers to each item. Click on an item below to assign a master for the current stage.</p>
-                <a href="{% url 'order:work_list' %}?status=unassigned" class="btn btn-filled-accent font-sans font-600 text-13" style="width: 100%; background: #1565C0; border-color: #1565C0; justify-content: center; text-decoration: none;">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 6px;"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
-                    View Awaiting Assignment
-                </a>
-            </div>
-        </div>
         {% endif %}
 
         <div class="section-card">

@@ -23,6 +23,7 @@ from django.conf import settings
 from django.utils import timezone
 from escpos.printer import Network
 from PIL import Image, ImageDraw, ImageFont
+from base.custom_filters import currency
 
 logger = logging.getLogger(__name__)
 
@@ -116,13 +117,14 @@ def _format_line(left, right="", width=LINE_WIDTH):
     return f"{left}{' ' * space}{right}"
 
 
-def _format_cols(qty, name, price, width=LINE_WIDTH):
-    """Format a 3-column row: Qty(4) | Item(flexible) | Amount(12)."""
-    col_qty = str(qty).ljust(4)
-    col_price = str(price).rjust(12)
-    col_name_width = width - 4 - 12
+def _format_cols(qty, name, date, price, width=LINE_WIDTH):
+    """Format a 4-column row with spaces: Qty(3)   Item(flexible)   Date(8)   Amount(11)."""
+    col_qty = str(qty)[:3].ljust(3)
+    col_price = str(price)[:11].rjust(11)
+    col_date = str(date)[:8].ljust(8)
+    col_name_width = width - 3 - 3 - 3 - 8 - 3 - 11  # 17 characters for name when width=48
     col_name = name[:col_name_width].ljust(col_name_width)
-    return f"{col_qty}{col_name}{col_price}"
+    return f"{col_qty}   {col_name}   {col_date}   {col_price}"
 
 
 def _dashed_line(width=LINE_WIDTH):
@@ -175,6 +177,15 @@ def print_order_receipt(order):
         p.set(align="left")
         p.text(f"{_double_line()}\n")
 
+        # Prefetch items and services
+        items = list(order.items.filter(is_deleted=False).select_related("garment_type"))
+        services = list(order.services.all().select_related("service_type"))
+
+        # Calculate overall delivery date (maximum of all items/services dates)
+        dates = [item.delivery_date for item in items if item.delivery_date] + \
+                [service.delivery_date for service in services if service.delivery_date]
+        overall_delivery = max(dates) if dates else None
+
         # ── Invoice Info (full width, left-aligned) ──
         p.text(_format_line("Inv No : " + order.invoice_number,
                             "Date: " + order.order_date.strftime("%d-%m-%Y")) + "\n")
@@ -185,37 +196,40 @@ def print_order_receipt(order):
         p.text(_format_line("Cust   : " + customer_name,
                             "Ph: " + str(order.customer.phone_number)) + "\n")
 
+        if overall_delivery:
+            p.text(f"Deliv  : {overall_delivery.strftime('%d-%m-%Y')}\n")
+
         p.text(f"{_dashed_line()}\n")
 
         # ── Column Headers ──
         p.set(bold=True)
-        p.text(_format_cols("Qty", "Item", "Amount") + "\n")
+        p.text(_format_cols("Qty", "Item", "Date", "Amount") + "\n")
         p.set(bold=False)
         p.text(f"{_dashed_line()}\n")
 
         # ── Order Items ──
-        items = order.items.filter(is_deleted=False).select_related("garment_type")
         for item in items:
             garment_name = item.garment_type.name
-            price_str = str(item.final_price)
-            p.text(_format_cols(1, garment_name, price_str) + "\n")
+            price_str = currency(item.final_price)
+            date_str = item.delivery_date.strftime('%d-%m') if item.delivery_date else "-"
+            p.text(_format_cols(1, garment_name, date_str, price_str) + "\n")
 
             # Item number on next line (smaller font, indented)
             p.set(font="b")
-            p.text(f"        {item.item_number}\n")
+            p.text(f"           {item.item_number}\n")
             p.set(font="a")
 
         # ── Order Services ──
-        services = order.services.all().select_related("service_type")
         for service in services:
             svc_name = service.service_type.name
-            price_str = str(service.total_price)
-            p.text(_format_cols(service.quantity, svc_name, price_str) + "\n")
+            price_str = currency(service.total_price)
+            date_str = service.delivery_date.strftime('%d-%m') if service.delivery_date else "-"
+            p.text(_format_cols(service.quantity, svc_name, date_str, price_str) + "\n")
 
         # ── Total ──
         p.text(f"{_double_line()}\n")
         p.set(bold=True, double_height=True)
-        total_str = f"Rs.{order.total_amount}"
+        total_str = currency(order.total_amount)
         p.text(_format_line("TOTAL", total_str) + "\n")
 
         # Reset to normal
