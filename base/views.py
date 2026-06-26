@@ -86,7 +86,7 @@ class HomeView(RequiredPermissionMixin, TemplateView):
 class CalendarView(RequiredPermissionMixin, TemplateView):
     """Calendar page."""
 
-    required_permission = "order.view_order"
+    required_permission = "order.add_order"
     template_name = "base/calendar.html"
 
     def get_context_data(self, **kwargs):

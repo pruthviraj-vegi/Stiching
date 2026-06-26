@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static custom_filters %}
 
 {% block title %}Users - The Bespoke Tailor{% endblock %}
 
@@ -43,6 +43,7 @@
                     <th>Profile ID</th>
                     <th>Name</th>
                     <th>Phone</th>
+                    <th>Roles / Groups</th>
                     <th>Address</th>
                     <th>Joined</th>
                     <th>Actions</th>
@@ -54,6 +55,15 @@
                     <td class="text-muted">{{ u.profile_id }}</td>
                     <td class="font-500">{{ u.first_name }} {{ u.last_name }}</td>
                     <td>{{ u.phone_number }}</td>
+                    <td>
+                        <div class="flex gap-4" style="flex-wrap: wrap;">
+                            {% for group in u.groups.all %}
+                                <span class="pill pill-sm pill-blue">{{ group.name|format_role }}</span>
+                            {% empty %}
+                                <span class="text-muted">-</span>
+                            {% endfor %}
+                        </div>
+                    </td>
                     <td>{{ u.address|default:"-" }}</td>
                     <td>{{ u.date_joined|date:"d M Y" }}</td>
                     <td>

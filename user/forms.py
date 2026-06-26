@@ -69,6 +69,7 @@ class CustomUserForm(forms.ModelForm):
             "maggam_masters", "machine_masters", "service_workers",
         ]
         self.fields["role_groups"].queryset = Group.objects.filter(name__in=role_names)
+        self.fields["role_groups"].label_from_instance = lambda obj: obj.name.replace("_", " ").title()
         # Pre-select current groups on edit
         if self.instance and self.instance.pk:
             self.fields["role_groups"].initial = self.instance.groups.filter(

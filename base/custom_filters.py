@@ -457,3 +457,12 @@ def latest_active_stage_history(stage_history, stage_id):
     ]
     return active_entries[-1] if active_entries else None
 
+
+@register.filter(name="format_role")
+def format_role(value):
+    """Format group/role name to be human readable (e.g. cutting_masters -> Cutting Masters)."""
+    if not value:
+        return ""
+    return str(value).replace("_", " ").title()
+
+

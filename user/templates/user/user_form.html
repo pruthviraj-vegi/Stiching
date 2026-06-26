@@ -3,6 +3,27 @@
 
 {% block title %}{{ page_title|default:"User" }} - The Bespoke Tailor{% endblock %}
 
+{% block extra_css %}
+<style>
+.group-checkbox-card {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 12px 16px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    background-color: #FAFAFA;
+}
+.group-checkbox-card:hover {
+    border-color: var(--accent);
+    background-color: white;
+    box-shadow: 0 4px 12px rgba(192, 98, 47, 0.05);
+}
+.group-checkbox-card input[type="checkbox"]:checked + span {
+    color: var(--accent);
+}
+</style>
+{% endblock %}
+
 {% block utility_bar %}
 <div class="utility-bar flex items-center justify-between">
     <div class="breadcrumb text-14">
@@ -64,6 +85,18 @@
             <div class="form-group full-width">
                 <label for="id_address" class="form-label">Address</label>
                 {{ form.address }}
+            </div>
+
+            <div class="form-group full-width">
+                <label class="form-label">Groups / Roles</label>
+                <div class="checkbox-group-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; margin-top: 8px;">
+                    {% for checkbox in form.role_groups %}
+                        <label for="{{ checkbox.id_for_label }}" class="flex items-center gap-12 group-checkbox-card">
+                            {{ checkbox.tag }}
+                            <span class="font-sans text-14 text-primary font-500">{{ checkbox.choice_label }}</span>
+                        </label>
+                    {% endfor %}
+                </div>
             </div>
 
             <div class="full-width flex items-center gap-12" style="margin-top: 12px;">

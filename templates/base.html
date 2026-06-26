@@ -113,7 +113,7 @@
             <a href="{% url 'order:my_tasks' %}" class="nav-link {% if request.resolver_match.url_name == 'my_tasks' %}active{% endif %}">My Tasks</a>
             {% endif %}
 
-            {% if perms.order.view_order %}
+            {% if perms.order.add_order %}
             <a href="{% url 'base:calendar' %}" class="nav-link {% if request.resolver_match.url_name == 'calendar' %}active{% endif %}">Calendar</a>
             {% endif %}
 

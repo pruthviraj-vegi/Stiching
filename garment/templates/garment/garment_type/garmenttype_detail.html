@@ -92,18 +92,6 @@
     }
     .unlink-btn:hover { color: #C62828; background: rgba(198, 40, 40, 0.06); }
 
-    /* Toast notification */
-    .toast {
-        position: fixed; bottom: 24px; right: 24px;
-        background: #1E1E1E; color: white;
-        padding: 14px 24px; border-radius: var(--radius-md);
-        font-size: 14px; font-family: var(--font-sans);
-        box-shadow: 0 8px 24px rgba(0,0,0,0.25);
-        z-index: 9999; opacity: 0; transform: translateY(12px);
-        transition: all 0.3s ease; pointer-events: none;
-    }
-    .toast.show { opacity: 1; transform: translateY(0); }
-    .toast.error { background: #C62828; }
 
     @keyframes fadeSlideIn {
         from { opacity: 0; transform: translateY(-8px); }
@@ -300,9 +288,6 @@
     </div>
 
 </div>
-
-<!-- Toast -->
-<div class="toast" id="toast"></div>
 {% endblock %}
 
 {% block extra_js %}
@@ -310,14 +295,6 @@
     const GARMENT_PK = {{ garment.pk }};
     const CSRF = document.querySelector('[name=csrfmiddlewaretoken]').value;
 
-    // ── Toast ──
-    function showToast(msg, isError) {
-        const t = document.getElementById('toast');
-        t.textContent = msg;
-        t.classList.toggle('error', !!isError);
-        t.classList.add('show');
-        setTimeout(() => t.classList.remove('show'), 2800);
-    }
 
     // ── Toggle sections ──
     function toggleSection(id) {
@@ -396,7 +373,7 @@
                 setTimeout(() => {
                     row.remove();
                     updateCount();
-                    showToast(`Unlinked "${data.field_label}"`);
+                    showNotification(`Unlinked "${data.field_label}"`, 'success');
                     // Show empty state if no more rows
                     if (!document.querySelector('#linked-fields-container .linked-field-row')) {
                         document.getElementById('linked-fields-container').innerHTML = `
@@ -410,7 +387,7 @@
             }
         } catch (e) {
             row.classList.remove('row-removing');
-            showToast('Failed to unlink field', true);
+            showNotification('Failed to unlink field', 'error');
         }
     }
 
@@ -438,12 +415,12 @@
                         removeCheckboxItem(item.field_pk);
                     });
                     updateCount();
-                    showToast(`Linked ${data.linked.length} field(s)`);
+                    showNotification(`Linked ${data.linked.length} field(s)`, 'success');
                 } else if (!data.ok) {
-                    showToast('Please select at least one field', true);
+                    showNotification('Please select at least one field', 'error');
                 }
             } catch (e) {
-                showToast('Failed to link fields', true);
+                showNotification('Failed to link fields', 'error');
             }
             btn.classList.remove('btn-loading');
         });
@@ -469,7 +446,7 @@
                 const container = document.getElementById('linked-fields-container');
                 data.linked.forEach(item => container.appendChild(buildRow(item)));
                 updateCount();
-                showToast(`Created & linked "${data.linked[0].display_label}"`);
+                showNotification(`Created & linked "${data.linked[0].display_label}"`, 'success');
                 // Reset the form for the next entry
                 form.reset();
             } else if (!data.ok) {
@@ -477,10 +454,10 @@
                 for (const [field, msgs] of Object.entries(data.errors || {})) {
                     errMsgs.push(`${field}: ${msgs.join(', ')}`);
                 }
-                showToast(errMsgs.join(' | ') || 'Validation error', true);
+                showNotification(errMsgs.join(' | ') || 'Validation error', 'error');
             }
         } catch (e) {
-            showToast('Failed to create field', true);
+            showNotification('Failed to create field', 'error');
         }
         btn.classList.remove('btn-loading');
     });
