@@ -91,7 +91,7 @@ class CustomUser(AbstractBaseUser, PermissionsMixin, SoftDeleteModel):
 
         # Generate profile_id with pk
         if not self.profile_id:
-            self.profile_id = StringProcessor(f"SSC@{self.pk}").toUppercase()
+            self.profile_id = StringProcessor(f"PerfectFit@{self.pk}").toUppercase()
         else:
             self.profile_id = StringProcessor(self.profile_id).toUppercase()
 

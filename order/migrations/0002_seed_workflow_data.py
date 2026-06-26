@@ -91,9 +91,8 @@ def reverse_data(apps, schema_editor):
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("order", "0016_workflow_stage_orderitemstagehistory_and_more"),
+        ("order", "0001_initial"),
         ("user", "0001_initial"),
-        ("auth", "0012_alter_user_first_name_max_length"),
     ]
 
     operations = [

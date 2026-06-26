@@ -51,7 +51,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    "base",
+    
     "user",
     "customer",
     "garment",
@@ -59,6 +59,7 @@ INSTALLED_APPS = [
     "order",
     "report",
     "setting",
+    "base",
 ]
 
 # Session-based auth redirects
